@@ -32,10 +32,10 @@ export function getSociety(societyId: string) {
 }
 
 /** POST /api/v1/developer-superadmin/societies */
-export function createSociety(umbrellaId: string, name: string) {
+export function createSociety(umbrellaId: string, name: string, code: string) {
   return apiPost<ApiEnvelope<SocietySummary>>(
     "/api/v1/developer-superadmin/societies",
-    { UmbrellaId: umbrellaId, Name: name }
+    { UmbrellaId: umbrellaId, Name: name.trim(), Code: code.trim().toUpperCase() }
   );
 }
 

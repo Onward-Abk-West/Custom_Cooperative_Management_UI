@@ -24,6 +24,12 @@ function load(relative) {
 const { profileChanges, enrolmentDate, completeMemberName } = load("lib/member-profile.ts");
 const profile = { name: "Amina Bello", email: "amina@example.test", phoneNumber: "08012345678", joiningMonth: 2, joiningYear: 2000 };
 
+test("society creation preserves a 50-character name and sends a separate normalized code", async () => {
+  const name = "Obafemi Owode Cooperative Society".padEnd(50, "x");
+  await load("lib/api/societies.ts").createSociety("umbrella-id", name, " obo ");
+  assert.deepEqual(calls.at(-1).args[1], { UmbrellaId: "umbrella-id", Name: name, Code: "OBO" });
+});
+
 test("unchanged fields are omitted so PATCH cannot overwrite unrelated profile values", () => {
   assert.deepEqual(profileChanges(profile, " Amina Bello ", profile.email, profile.phoneNumber, "2000-02"), {});
   assert.deepEqual(profileChanges({ name: "Amina Bello" }, "Amina Bello", "", "", ""), {});
