@@ -1,5 +1,7 @@
 "use client";
 
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/Button";
@@ -232,7 +234,7 @@ export default function MonthlyImportPage() {
               <th className="p-3">Row</th><th className="p-3">Membership no.</th><th className="p-3">Category</th><th className="p-3">Amount</th><th className="p-3">Date</th><th className="p-3">Reference</th><th className="p-3">Payment</th><th className="p-3">Status / detail</th>
             </tr></thead>
             <tbody>{preview.items.map((item) => <tr key={`${item.rowNumber}-${item.membershipNumber}`} className="border-t border-brand-line align-top">
-              <td className="p-3">{item.rowNumber}</td><td className="p-3">{item.membershipNumber || "—"}</td><td className="p-3">{item.category || "—"}</td>
+              <td className="p-3">{item.rowNumber}</td><td className="p-3"><MembershipNumber value={item.membershipNumber} template /></td><td className="p-3">{item.category || "—"}</td>
               <td className="p-3">{Number.isFinite(item.amount) ? `₦${item.amount.toLocaleString()}` : "—"}</td><td className="p-3">{item.transactionDate || "—"}</td><td className="p-3">{item.referenceNumber || "—"}</td><td className="p-3">{item.paymentMethod || "—"}</td>
               <td className={`p-3 ${isInvalidKind(item.kind) ? "font-semibold text-status-bad" : "text-brand-ink"}`}>{kindLabel(item.kind)}{item.warnings?.length ? `: ${item.warnings.join("; ")}` : ""}</td>
             </tr>)}</tbody>

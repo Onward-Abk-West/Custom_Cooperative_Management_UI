@@ -1,5 +1,7 @@
 "use client";
 
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
@@ -51,7 +53,7 @@ export default function ProfileCorrectionsPage() {
     {error && <p role="alert" className="rounded-xl bg-status-bad/10 p-4 text-sm text-status-bad">{error}</p>}
     {loading ? <div role="status" className="rounded-2xl border border-brand-line bg-surface-card p-8 text-sm text-brand-ink/60">Loading member profiles…</div>
       : page?.items.length ? <Table><TableHead><TableRow><TableHeaderCell>Member</TableHeaderCell><TableHeaderCell>Membership number</TableHeaderCell><TableHeaderCell>Needs attention</TableHeaderCell><TableHeaderCell>Action</TableHeaderCell></TableRow></TableHead><TableBody>{page.items.map((member) => <TableRow key={member.userId}>
-        <TableCell className="font-semibold">{member.name || "Name not recorded"}</TableCell><TableCell>{member.membershipNumber || "Not recorded"}</TableCell>
+        <TableCell className="font-semibold">{member.name || "Name not recorded"}</TableCell><TableCell><MembershipNumber value={member.membershipNumber} fallback="Not recorded" /></TableCell>
         <TableCell><div className="flex flex-wrap gap-2">{member.issues.map((issue) => <span key={issue} className="rounded-full bg-brand-gold/15 px-2.5 py-1 text-xs font-medium text-brand-gold-dark">{profileIssueLabel(issue)}</span>)}</div></TableCell>
         <TableCell><Link className="whitespace-nowrap font-semibold text-brand-green-deep hover:underline" href={`/members/${member.userId}`}>Review profile →</Link></TableCell>
       </TableRow>)}</TableBody></Table> : !error && <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-8 text-center"><h2 className="font-heading font-bold text-heading">No profiles need these corrections</h2><p className="mt-2 text-sm text-brand-ink/60">Clear the filters to review every outstanding profile issue.</p></div>}

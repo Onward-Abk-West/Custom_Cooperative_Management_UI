@@ -1,5 +1,7 @@
 "use client";
 
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -78,7 +80,7 @@ export function MemberProfileEditor({ profile, role, onChanged }: {
         {profile.isProfileComplete ? "Profile complete" : "Needs attention"}</span>}
     </div>
     <dl className="my-4 grid grid-cols-2 gap-3 rounded-xl bg-brand-line/15 p-3 text-sm">
-      <div><dt className="text-xs text-brand-ink/55">Membership number</dt><dd className="mt-1 font-semibold">{profile.membershipNumber || "Not recorded"}</dd></div>
+      <div><dt className="text-xs text-brand-ink/55">Membership number</dt><dd className="mt-1 font-semibold"><MembershipNumber value={profile.membershipNumber} fallback="Not recorded" /></dd></div>
       <div><dt className="text-xs text-brand-ink/55">Enrolment date</dt><dd className="mt-1 font-semibold">{enrolmentDate(profile.joiningMonth, profile.joiningYear)}</dd></div>
     </dl>
     {canEdit ? <form onSubmit={(event) => { event.preventDefault(); void save(false); }} className="flex flex-col gap-4">

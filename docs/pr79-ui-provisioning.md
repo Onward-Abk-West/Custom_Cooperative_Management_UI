@@ -19,6 +19,7 @@ The existing green, gold and cream theme, headings, cards, tables, buttons, navi
 
 ## Contract details
 
+- Membership-number labels use the numeric template suffix (`ONWOO-000001` → `1`) for all roles except Developer Superadmin. Upload previews, warnings and rejection tables always use the numeric template label. API payloads, searches and record identifiers retain their original values. Existing unprefixed labels, including their leading zeros, remain unchanged.
 - The display label is **Enrolment date**, represented as month/year. API fields remain `joiningMonth`, `joiningYear` and `hasJoiningDate` for compatibility.
 - Profile PATCH omits untouched values and sends explicit null only when clearing a field. The server remains authoritative for contact uniqueness, preserving a login identifier and activation restrictions.
 - Account activation is determined by the backend's PIN state; an `Active` membership status alone does not establish activation.

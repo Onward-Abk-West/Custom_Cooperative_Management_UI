@@ -1,5 +1,7 @@
 "use client";
 
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/member/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -82,7 +84,7 @@ export default function RecordsPage() {
 
           <MemberCard icon={<IdCardIcon className="h-6 w-6" />} title="Membership">
             <dl>
-              <KeyValueRow label="Membership number" value={profile.membershipNumber || "Not recorded"} />
+              <KeyValueRow label="Membership number" value={<MembershipNumber value={profile.membershipNumber} fallback="Not recorded" />} />
               <KeyValueRow label="Enrolment date" value={enrolmentDate(profile.joiningMonth, profile.joiningYear)} />
               <KeyValueRow label="Status" value={profile.status || "—"} />
               <KeyValueRow label="Role" value={profile.roles.join(", ") || "—"} />

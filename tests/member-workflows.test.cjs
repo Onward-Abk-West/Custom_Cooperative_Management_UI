@@ -24,6 +24,25 @@ function load(relative) {
 const { profileChanges, enrolmentDate, completeMemberName } = load("lib/member-profile.ts");
 const profile = { name: "Amina Bello", email: "amina@example.test", phoneNumber: "08012345678", joiningMonth: 2, joiningYear: 2000 };
 
+test("membership labels show template numbers for every role except Developer Superadmin", () => {
+  const { formatMembershipNumber } = load("lib/membership-number.ts");
+  for (const role of ["member", "admin", "supervisor", "president", "onward_superadmin", null]) {
+    assert.equal(formatMembershipNumber("ONWOO-000001", role), "1");
+    assert.equal(formatMembershipNumber("ONWOO-000010", role), "10");
+    assert.equal(formatMembershipNumber("ONWOO-999999", role), "999999");
+  }
+  assert.equal(formatMembershipNumber("ONWOO-000001", "developer_superadmin"), "ONWOO-000001");
+});
+
+test("upload labels always use template numbers without changing raw or unknown identifiers", () => {
+  const { formatMembershipNumber } = load("lib/membership-number.ts");
+  assert.equal(formatMembershipNumber("ONWOO-000001", "developer_superadmin", true), "1");
+  assert.equal(formatMembershipNumber("000001", "admin"), "000001");
+  assert.equal(formatMembershipNumber("23", "admin", true), "23");
+  assert.equal(formatMembershipNumber("legacy-member", "admin"), "legacy-member");
+  assert.equal(formatMembershipNumber(null, "admin"), null);
+});
+
 test("society creation preserves a 50-character name and sends a separate normalized code", async () => {
   const name = "Obafemi Owode Cooperative Society".padEnd(50, "x");
   await load("lib/api/societies.ts").createSociety("umbrella-id", name, " obo ");
