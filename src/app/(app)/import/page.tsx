@@ -1,5 +1,7 @@
 "use client";
 
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+
 import { useCallback, useEffect, useState } from "react";
 import {
   Table,
@@ -558,7 +560,7 @@ function ImportResult({
                     <TableCell>
                       {rowError.memberName || "—"}
                     </TableCell>
-                    <TableCell>{rowError.membershipNumber || "—"}</TableCell>
+                    <TableCell><MembershipNumber value={rowError.membershipNumber} template /></TableCell>
                     <TableCell>
                       {rowError.errors?.length ? (
                         <ul className="list-inside list-disc">

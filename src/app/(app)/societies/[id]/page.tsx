@@ -87,7 +87,6 @@ export default function SocietyDetailPage({
         <h1 className="font-heading mt-2 text-2xl font-bold text-heading">
           {society.name}
         </h1>
-        <p className="mt-1 font-mono text-xs text-brand-ink/50">{society.id}</p>
         <p className="mt-2 text-sm text-brand-ink/70">
           Society code:{" "}
           {society.code ? (

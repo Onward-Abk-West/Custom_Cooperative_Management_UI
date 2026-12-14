@@ -190,7 +190,6 @@ export default function PinResetsPage() {
           <TableHead>
             <TableRow>
               <TableHeaderCell>User ID</TableHeaderCell>
-              <TableHeaderCell>Society ID</TableHeaderCell>
               <TableHeaderCell>Requested</TableHeaderCell>
               <TableHeaderCell>Status</TableHeaderCell>
               <TableHeaderCell className="text-right">Actions</TableHeaderCell>
@@ -200,7 +199,6 @@ export default function PinResetsPage() {
             {items.map((request) => (
               <TableRow key={request.id}>
                 <TableCell className="font-mono text-xs">{request.userId}</TableCell>
-                <TableCell className="font-mono text-xs text-brand-ink/50">{request.societyId}</TableCell>
                 <TableCell>{new Date(request.requestedAtUtc).toLocaleString()}</TableCell>
                 <TableCell>{request.status}</TableCell>
                 <TableCell className="text-right">
