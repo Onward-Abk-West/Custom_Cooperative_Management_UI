@@ -14,7 +14,7 @@ export interface CreatedFinancialTransactionData {
   transactionDate: string; createdByUserId: string; createdAtUtc: string;
   version: number; referenceNumber: string | null; paymentMethod: PaymentMethod | null;
 }
-export interface UpdatedFinancialTransactionData extends CreatedFinancialTransactionData {}
+export type UpdatedFinancialTransactionData = CreatedFinancialTransactionData;
 
 export interface FinancialTransactionListItem extends CreatedFinancialTransactionData {
   memberName: string;
@@ -136,24 +136,26 @@ export function createFinancialTransactionForSociety(
 
 export function updateFinancialTransactionAsAdmin(
   transactionId: string, category: FinancialCategory, amount: number, transactionDate: string,
-  version: number, referenceNumber: string, paymentMethod: PaymentMethod | ""
+  version: number, referenceNumber: string, paymentMethod: PaymentMethod | "", correctionReason?: string
 ) {
   return apiPut<ApiEnvelope<UpdatedFinancialTransactionData>>(
     `/api/v1/admin/financial-transactions/${transactionId}`, {
       Category: category, Amount: amount, TransactionDate: transactionDate, Version: version,
       ReferenceNumber: referenceNumber || null, PaymentMethod: paymentMethod || null,
+      CorrectionReason: correctionReason?.trim() || undefined,
     }
   );
 }
 
 export function updateFinancialTransactionForSociety(
   societyId: string, transactionId: string, category: FinancialCategory, amount: number,
-  transactionDate: string, version: number, referenceNumber: string, paymentMethod: PaymentMethod | ""
+  transactionDate: string, version: number, referenceNumber: string, paymentMethod: PaymentMethod | "", correctionReason?: string
 ) {
   return apiPut<ApiEnvelope<UpdatedFinancialTransactionData>>(
     `/api/v1/developer-superadmin/societies/${societyId}/financial-transactions/${transactionId}`, {
       Category: category, Amount: amount, TransactionDate: transactionDate, Version: version,
       ReferenceNumber: referenceNumber || null, PaymentMethod: paymentMethod || null,
+      CorrectionReason: correctionReason?.trim() || undefined,
     }
   );
 }

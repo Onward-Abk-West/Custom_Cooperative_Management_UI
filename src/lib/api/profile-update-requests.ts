@@ -4,7 +4,7 @@ import { apiGet, apiPost, type ApiEnvelope } from "@/lib/api-client";
  * A Member has no self-service PUT /api/v1/members/{id} — only
  * Developer Superadmin and Supervisor can write a member profile
  * directly (see api/members.ts). Instead a Member proposes a change
- * here (POST .../me/profile-update-requests) and an Admin reviews it
+ * here (POST .../me/profile-update-requests) and a Supervisor reviews it
  * (list/approve/reject below) — two roles hitting the same underlying
  * resource on AbkWestCoop.Api's MemberProfileUpdateRequestsController.cs,
  * mirrored by the two function groups in this one file.
@@ -15,11 +15,13 @@ import { apiGet, apiPost, type ApiEnvelope } from "@/lib/api-client";
  */
 
 export interface ProfileUpdateRequestData {
-  id: string;
+  requestId: string;
   userId: string;
   societyId: string;
   proposedEmail: string | null;
   proposedPhoneNumber: string | null;
+  proposedName: string | null;
+  requestedByUserId: string | null;
   status: string;
   requestedAtUtc: string;
   reviewedByUserId: string | null;
@@ -42,10 +44,18 @@ export function createProfileUpdateRequest(email: string, phoneNumber: string) {
   );
 }
 
-/** GET /api/v1/admin/profile-update-requests — Admin only. */
+/** GET /api/v1/admin/profile-update-requests — Supervisor only (legacy route name). */
 export function listPendingProfileUpdateRequests(pageNumber = 1, pageSize = 20) {
   return apiGet<ApiEnvelope<ProfileUpdateRequestPageData>>(
     `/api/v1/admin/profile-update-requests?pageNumber=${pageNumber}&pageSize=${pageSize}`
+  );
+}
+
+export function createAdminProfileUpdateRequest(memberId: string, changes: {
+  name?: string; email?: string; phoneNumber?: string;
+}) {
+  return apiPost<ApiEnvelope<ProfileUpdateRequestData>>(
+    `/api/v1/admin/profile-update-requests/members/${memberId}`, changes
   );
 }
 

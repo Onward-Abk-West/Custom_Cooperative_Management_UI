@@ -1,0 +1,39 @@
+# Member onboarding and corrections UI
+
+This UI consumes API [PR #79](https://github.com/Onward-Abk-West/Custom_Cooperative_Management_api/pull/79), reviewed at `3454a01613ba42c0d56120dfc87286b48b3e481e`. Deploy that API revision and its required database migrations before enabling these workflows. API [PR #80](https://github.com/Onward-Abk-West/Custom_Cooperative_Management_api/pull/80) adds the preferred enrolment-date workbook header; legacy headers remain accepted.
+
+## Provisioned screens
+
+| Screen | Role | Behavior |
+| --- | --- | --- |
+| Login | First-time member | Sends both the identified member contact and temporary credential before PIN setup. |
+| Members → Profile Corrections | Admin | Paged correction queue with eight issue filters and links to member profiles. |
+| Member profile | Admin | PATCH ordinary-member details; send activated-member name/contact corrections for Supervisor review; save enrolment date separately. |
+| Member profile | Supervisor / Developer Superadmin | Direct profile PATCH, including explicit clearing of optional contacts and enrolment month/year. |
+| Member profile → Temporary credential | Admin, existing officer scopes | Confirm reissue, show replacement and expiry. Server validates activation, contact completeness, society and role restrictions. |
+| Profile Update Requests | Supervisor | Compare current and proposed values, approve/reject with confirmation, prevent self-review, handle stale/duplicate requests through server errors. |
+| Members → Member Import | Developer Superadmin | Society-code prerequisite, XLSX/date upload, read-only preview, totals, paged members, warnings and rejected rows, expiry and explicit confirmation. |
+| Financial Records → Transactions | Admin / Developer Superadmin | Open an entry and correct category, amount, date, reference and payment method with an optional audit reason. Version conflicts require refresh. |
+
+The existing green, gold and cream theme, headings, cards, tables, buttons, navigation and pagination are reused. Member self-service correction requests remain available from Profile, with Supervisor review wording.
+
+## Contract details
+
+- The display label is **Enrolment date**, represented as month/year. API fields remain `joiningMonth`, `joiningYear` and `hasJoiningDate` for compatibility.
+- Profile PATCH omits untouched values and sends explicit null only when clearing a field. The server remains authoritative for contact uniqueness, preserving a login identifier and activation restrictions.
+- Account activation is determined by the backend's PIN state; an `Active` membership status alone does not establish activation.
+- Correction-review responses identify requests with `requestId`.
+- Member import uses `/preview`, followed by `/previews/{previewId}/confirm` with the issued token. It does not call the legacy immediate-import endpoint.
+- A preview can show members and financial records that **would** be created. Only the confirmation response is the final import result. Expired and consumed previews must be generated again.
+- Zero-value financial corrections are accepted only for imported opening balances. The list API does not identify imported entries, so the form explains the rule and displays the server's decision. New entries remain positive-only.
+- No new environment variables or runtime dependencies are required. Continue using the existing API URL and cookie-based refresh-session configuration.
+
+## Validation
+
+- `npm ci`
+- `npm test`: profile PATCH semantics, enrolment formatting, full-name validation, first-time credentials, import preview/confirmation payloads, correction filters, request IDs, financial version/reason/zero payloads and navigation permissions.
+- `npm run build`
+- ESLint for changed source and test files.
+- Browser checks using isolated API fixtures: Admin filtering and approval routing, Supervisor comparison/approval, import preview and one confirmation, stale financial correction, and a 390px mobile viewport.
+
+For deployment acceptance, repeat the workflows against a staging instance running PR #79. Include missing contacts, last-login-identifier protection, duplicate contacts, expired/consumed previews, an already activated member and a version conflict caused by another officer.

@@ -9,6 +9,7 @@ import { IdCardIcon, UserIcon } from "@/components/member/MemberIcons";
 import { KeyValueRow, MemberCard } from "@/components/member/MemberCard";
 import { MemberPageHeader } from "@/components/member/MemberPageHeader";
 import { getMyProfile, type MemberProfileData } from "@/lib/api/members";
+import { enrolmentDate } from "@/lib/member-profile";
 import { requestPinReset, type PinResetRequestData } from "@/lib/api/pin-reset";
 import {
   createProfileUpdateRequest,
@@ -23,7 +24,7 @@ import {
  * there's no self-service PUT (PUT /api/v1/members/{id} is Developer
  * Superadmin / Supervisor only), so a Member proposes changes via
  * POST /api/v1/members/me/profile-update-requests instead, reviewed by
- * an Admin (see (app)/profile-requests/page.tsx) — and requests a PIN
+ * a Supervisor (see (app)/profile-requests/page.tsx) — and requests a PIN
  * reset via POST /api/v1/members/me/pin-reset-requests, reviewed by a
  * Supervisor/President/superadmin (see (app)/pin-resets/page.tsx).
  * Neither has a "list my own requests" endpoint, so each card only
@@ -81,6 +82,8 @@ export default function RecordsPage() {
 
           <MemberCard icon={<IdCardIcon className="h-6 w-6" />} title="Membership">
             <dl>
+              <KeyValueRow label="Membership number" value={profile.membershipNumber || "Not recorded"} />
+              <KeyValueRow label="Enrolment date" value={enrolmentDate(profile.joiningMonth, profile.joiningYear)} />
               <KeyValueRow label="Status" value={profile.status || "—"} />
               <KeyValueRow label="Role" value={profile.roles.join(", ") || "—"} />
             </dl>
@@ -136,7 +139,7 @@ function ProfileUpdateRequestCard() {
     <section className="rounded-3xl border border-brand-line bg-surface-card p-4">
       <h2 className="font-heading text-base font-bold text-heading">Request a profile change</h2>
       <p className="mt-1 text-sm text-brand-ink/60">
-        Propose a new email or phone number. Your society&apos;s Admin
+        Propose a new email or phone number. Your society&apos;s Supervisor
         reviews and approves the change before it takes effect.
       </p>
 

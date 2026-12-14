@@ -19,10 +19,10 @@ export interface AuthenticateFirstTimeMemberData {
   nextAction: string;
 }
 
-export function authenticateFirstTimeMember(temporaryCredential: string) {
+export function authenticateFirstTimeMember(identifier: string, temporaryCredential: string) {
   return apiPost<ApiEnvelope<AuthenticateFirstTimeMemberData>>(
     "/api/v1/auth/first-time/authenticate",
-    { TemporaryCredential: temporaryCredential },
+    { Identifier: identifier.trim(), TemporaryCredential: temporaryCredential },
     { skipAuthRetry: true }
   );
 }

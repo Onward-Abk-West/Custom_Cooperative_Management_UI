@@ -5,9 +5,10 @@ import Link from "next/link";
 import { Avatar } from "@/components/member/Avatar";
 import { MemberRecordsViewer } from "@/components/member/MemberRecordsViewer";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { MemberProfileEditor } from "@/components/member/MemberProfileEditor";
+import { confirmAction } from "@/lib/feedback";
 import { ApiError } from "@/lib/api-client";
-import { getMemberProfile, updateMemberProfile, type MemberProfileData } from "@/lib/api/members";
+import { getMemberProfile, type MemberProfileData } from "@/lib/api/members";
 import {
   changeMemberStatus,
   MEMBER_STATUS_VALUES,
@@ -16,8 +17,9 @@ import {
 import {
   reissueMemberTemporaryCredential,
   type ReissuedCredentialData,
+  type MemberCredentialScope,
 } from "@/lib/api/member-temporary-credentials";
-import { readSessionInfo } from "@/lib/session";
+import { useSessionInfo } from "@/lib/use-session-info";
 import type { Role } from "@/lib/roles";
 
 type MemberManagementScope = "supervisor" | "developer-superadmin" | "onward-superadmin";
@@ -35,22 +37,7 @@ function managementScopeForRole(role: Role | null): MemberManagementScope | null
   }
 }
 
-/**
- * GET /api/v1/members/{id} — Developer Superadmin, Onward Superadmin,
- * Supervisor, President, Admin. PUT is narrower (Developer Superadmin,
- * Supervisor only): the edit form below always renders, and a viewer
- * who can see but not edit finds out via a 403 from the API on submit
- * — this page doesn't duplicate that role matrix client-side.
- *
- * Three further write actions below the edit form — status change,
- * Admin role assignment, temporary-credential reissue — are each
- * narrower still: Supervisor (own society), Developer Superadmin or
- * Onward Superadmin (any society) only. Admin and President can view
- * this page but see none of these three cards, matching the backend's
- * [Authorize] lists on MemberStatusControllers, SocietyAdminsControllers
- * and MemberTemporaryCredentialsControllers — none of the three has an
- * Admin- or President-facing controller at all.
- */
+/** Member profile viewing, scoped editing and credential management. */
 export default function MemberDetailPage({
   params,
 }: {
@@ -58,19 +45,13 @@ export default function MemberDetailPage({
 }) {
   const { id: memberId } = usePromise(params);
   const [profile, setProfile] = useState<MemberProfileData | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [scope, setScope] = useState<MemberManagementScope | null>(null);
 
-  useEffect(() => {
-    setScope(managementScopeForRole(readSessionInfo()?.role ?? null));
-  }, []);
+  const { session } = useSessionInfo();
+  const role = session?.role ?? null;
+  const scope = managementScopeForRole(role);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,9 +63,7 @@ export default function MemberDetailPage({
           return;
         }
         setProfile(response.data);
-        setName(response.data.name ?? "");
-        setEmail(response.data.email ?? "");
-        setPhoneNumber(response.data.phoneNumber ?? "");
+
       })
       .catch((err) => {
         if (cancelled) return;
@@ -99,30 +78,6 @@ export default function MemberDetailPage({
       cancelled = true;
     };
   }, [memberId]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSaveError(null);
-    setSaved(false);
-    setSaving(true);
-    try {
-      const response = await updateMemberProfile(memberId, name, email, phoneNumber);
-      if (!response.success || !response.data) {
-        setSaveError(response.message || "The profile could not be updated.");
-        return;
-      }
-      setProfile(response.data);
-      setSaved(true);
-    } catch (err) {
-      setSaveError(
-        err instanceof ApiError
-          ? err.message || "The profile could not be updated."
-          : "Could not reach the server."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
 
   if (loading) {
     return <p className="text-sm text-brand-ink/60">Loading member…</p>;
@@ -184,38 +139,8 @@ export default function MemberDetailPage({
       </section>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 rounded-2xl border border-brand-line bg-surface-card p-5">
-          <h2 className="font-heading text-lg font-bold text-heading">Contact details</h2>
-          <Input
-            id="member-name"
-            label="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Input
-            id="member-email"
-            label="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <Input
-            id="member-phone"
-            label="Phone number"
-            type="tel"
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value)}
-          />
-          {saveError && (
-            <p role="alert" className="text-sm font-semibold text-status-bad">
-              {saveError}
-            </p>
-          )}
-          {saved && <p className="text-sm text-brand-green">Saved.</p>}
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save changes"}
-          </Button>
-        </form>
+        <MemberProfileEditor key={profile.userId} profile={profile} role={role} onChanged={setProfile} />
+        {role === "admin" && profile.roles.every((value) => value === "Member") && <ReissueCredentialCard key={profile.userId} scope="admin" societyId={profile.societyId} memberId={memberId} />}
 
         {scope && (
           <div className="flex flex-col gap-6">
@@ -226,7 +151,7 @@ export default function MemberDetailPage({
               currentStatus={profile.status}
               onChanged={(status) => setProfile((p) => (p ? { ...p, status } : p))}
             />
-            <ReissueCredentialCard scope={scope} societyId={profile.societyId} memberId={memberId} />
+            <ReissueCredentialCard key={profile.userId} scope={scope} societyId={profile.societyId} memberId={memberId} />
             <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-5 text-sm text-brand-ink/70">
               Assign or revoke this member&apos;s Supervisor, President or Admin role from{" "}
               <Link href="/assign-roles" className="font-medium text-brand-gold-dark hover:underline">
@@ -331,15 +256,17 @@ function ReissueCredentialCard({
   societyId,
   memberId,
 }: {
-  scope: MemberManagementScope;
+  scope: MemberCredentialScope;
   societyId: string;
   memberId: string;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [credential, setCredential] = useState<ReissuedCredentialData | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function handleReissue() {
+    if (!await confirmAction("Reissue temporary credential?", "The previous credential will stop working. Share the replacement privately with this member.", "Reissue")) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -349,6 +276,7 @@ function ReissueCredentialCard({
         return;
       }
       setCredential(response.data);
+      setCopied(false);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -377,6 +305,10 @@ function ReissueCredentialCard({
           <p className="mt-1 select-all break-all rounded-lg bg-brand-cream px-3 py-2 font-mono text-xs text-brand-ink">
             {credential.temporaryCredential}
           </p>
+          <Button type="button" variant="outline" className="mt-3" onClick={async () => {
+            try { await navigator.clipboard.writeText(credential.temporaryCredential); setCopied(true); }
+            catch { setError("Copy is unavailable. Select and copy the credential above."); }
+          }}>{copied ? "Copied" : "Copy credential"}</Button>
         </div>
       )}
 
