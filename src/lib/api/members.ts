@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, type ApiEnvelope } from "@/lib/api-client";
+import { apiGet, apiPost, apiPut, apiPatch, type ApiEnvelope } from "@/lib/api-client";
 
 /** Matches AbkWestCoop.Contracts.Members.Responses.MemberProfileResponseData.
  * `status` is one of MEMBER_STATUS_VALUES (see api/member-status.ts) —
@@ -16,6 +16,28 @@ export interface MemberProfileData {
   roles: string[];
   status: string;
   profilePictureUrl: string | null;
+  membershipNumber?: string | null;
+  /** API compatibility keys: displayed as Enrolment date in the UI. */
+  joiningMonth?: number | null;
+  joiningYear?: number | null;
+  isNameComplete?: boolean;
+  hasPhoneNumber?: boolean;
+  hasEmailAddress?: boolean;
+  hasContactIdentifier?: boolean;
+  hasJoiningDate?: boolean;
+  isProfileComplete?: boolean;
+}
+
+export interface MemberProfilePatch {
+  name?: string;
+  email?: string | null;
+  phoneNumber?: string | null;
+  joiningMonth?: number | null;
+  joiningYear?: number | null;
+}
+
+export function patchMemberProfile(memberId: string, changes: MemberProfilePatch) {
+  return apiPatch<ApiEnvelope<MemberProfileData>>(`/api/v1/members/${memberId}`, changes);
 }
 
 /** GET /api/v1/members/me — Member role only. */

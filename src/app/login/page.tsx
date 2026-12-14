@@ -166,7 +166,7 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const response = await authenticateFirstTimeMember(credential.trim());
+      const response = await authenticateFirstTimeMember(identifier, credential.trim());
       if (!response.success || !response.data) {
         setError(response.message || "That credential could not be verified.");
         return;

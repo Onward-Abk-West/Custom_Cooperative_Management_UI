@@ -162,6 +162,7 @@ export const NAV_ICONS: Record<string, (props: IconProps) => React.JSX.Element> 
   "/financial-records": LedgerIcon,
   "/pin-resets": PinResetIcon,
   "/profile-requests": RequestsIcon,
+  "/profile-corrections": MembersIcon,
   "/societies": SocietiesIcon,
   "/assign-roles": AssignRolesIcon,
   "/import": ImportIcon,
