@@ -5,19 +5,24 @@ import { MembershipNumber } from "@/components/member/MembershipNumber";
 import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
 import { Pagination } from "@/components/ui/Pagination";
+import { Button } from "@/components/ui/Button";
 import { enrolmentDate } from "@/lib/member-profile";
 import type { MemberImportPreviewData, MemberImportRowWarningData } from "@/lib/api/member-import";
 
 const money = (value: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(value);
 
-export function ImportWarnings({ warnings }: { warnings: MemberImportRowWarningData[] }) {
+export function ImportWarnings({ warnings, onEditRow, canEditRow, editingDisabled = false }: {
+  warnings: MemberImportRowWarningData[]; onEditRow?: (rowNumber: number) => void;
+  canEditRow?: (rowNumber: number) => boolean; editingDisabled?: boolean;
+}) {
   if (!warnings.length) return null;
   return <details className="mt-5 rounded-xl border border-brand-gold/40 bg-brand-gold/10 p-4" open={warnings.length <= 5}>
     <summary className="cursor-pointer text-sm font-semibold text-heading">Rows with warnings ({warnings.length})</summary>
     <p className="my-3 text-xs text-brand-ink/65">These records can still be imported. Invalid or conflicting contact values may be omitted and require correction later.</p>
-    <Table><TableHead><TableRow><TableHeaderCell>Row / member</TableHeaderCell><TableHeaderCell>Warning</TableHeaderCell></TableRow></TableHead><TableBody>{warnings.map((row, index) => <TableRow key={`${row.rowNumber}-${index}`}>
+    <Table><TableHead><TableRow><TableHeaderCell>Row / member</TableHeaderCell><TableHeaderCell>Warning</TableHeaderCell>{onEditRow && <TableHeaderCell>Action</TableHeaderCell>}</TableRow></TableHead><TableBody>{warnings.map((row, index) => <TableRow key={`${row.rowNumber}-${index}`}>
       <TableCell><strong>{row.rowNumber}. {row.memberName || "Member"}</strong><span className="block text-xs text-brand-ink/55"><MembershipNumber value={row.membershipNumber} fallback="Membership number pending" template /></span></TableCell>
       <TableCell><ul className="space-y-1">{row.warnings.map((warning, i) => <li key={i}><span className="font-semibold">{warning.field === "MONTH & YEAR JOINED" ? "Enrolment date" : warning.field}:</span> {warning.message.replace(/Joining month and year/g, "Enrolment month and year")}</li>)}</ul></TableCell>
+      {onEditRow && <TableCell><Button type="button" variant="outline" aria-label={`Edit warning row ${row.rowNumber}`} disabled={editingDisabled || canEditRow?.(row.rowNumber) === false} title={canEditRow?.(row.rowNumber) === false ? "Preview the workbook again to enable editing." : "Edit this row, then save and revalidate."} onClick={() => onEditRow(row.rowNumber)}>Edit and revalidate</Button></TableCell>}
     </TableRow>)}</TableBody></Table>
   </details>;
 }
