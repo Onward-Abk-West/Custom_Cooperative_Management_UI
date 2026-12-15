@@ -168,3 +168,25 @@ test("navigation exposes correction queues and financial writes only to intended
   assert.ok(!links("member").includes("/profile-corrections"));
   assert.ok(links("admin").includes("/financial-records/transactions"));
 });
+
+test("member sorting is sent to the server without changing unfiltered count requests", async () => {
+  const api = load("lib/api/society-members.ts");
+  await api.listSocietyMembers("society", 2, 25, " Amina ", "enrolmentDate", "desc");
+  const query = new URL(calls.at(-1).args[0], "https://test.invalid").searchParams;
+  assert.equal(query.get("sortBy"), "enrolmentDate"); assert.equal(query.get("sortDirection"), "desc");
+  assert.equal(query.get("pageNumber"), "2"); assert.equal(query.get("search"), "Amina");
+  await api.listSocietyMembers("society", 1, 1);
+  const countQuery = new URL(calls.at(-1).args[0], "https://test.invalid").searchParams;
+  assert.equal(countQuery.get("pageSize"), "1"); assert.equal(countQuery.has("search"), false);
+});
+
+test("superadmin overview and member-import activation use their scoped endpoints", async () => {
+  const api = load("lib/api/societies.ts");
+  await api.getSocietiesOverview(2, 20, " Alpha ");
+  assert.match(calls.at(-1).args[0], /societies\/overview\?pageNumber=2&pageSize=20&search=Alpha$/);
+  await api.enableMemberImport("society");
+  assert.equal(calls.at(-1).args[0], "/api/v1/developer-superadmin/societies/society/imports/members/enable");
+  const { navItemsForRole } = load("lib/roles.ts");
+  for (const role of ["developer_superadmin", "onward_superadmin"]) assert.ok(navItemsForRole(role).some((item) => item.href === "/societies"));
+  for (const role of ["member", "admin", "supervisor", "president"]) assert.ok(!navItemsForRole(role).some((item) => item.href === "/societies"));
+});

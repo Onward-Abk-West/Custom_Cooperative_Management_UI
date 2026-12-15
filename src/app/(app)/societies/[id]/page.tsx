@@ -2,12 +2,14 @@
 
 import { useEffect, useState, use as usePromise } from "react";
 import Link from "next/link";
+import { MemberImportAccessCard } from "@/components/member/MemberImportAccessCard";
+import { notifySocietyDirectoryChanged } from "@/lib/use-society-directory";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ApiError } from "@/lib/api-client";
 import { getSociety, type SocietySummary } from "@/lib/api/societies";
 import { createMemberAsDeveloperSuperadmin, type CreatedMemberData } from "@/lib/api/members";
-import { readSessionInfo } from "@/lib/session";
+import { useSessionInfo } from "@/lib/use-session-info";
 
 /**
  * Society detail: GET /api/v1/societies/{id}, plus the write actions
@@ -35,7 +37,8 @@ export default function SocietyDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id: societyId } = usePromise(params);
-  const canCreateMembers = readSessionInfo()?.role === "developer_superadmin";
+  const { session } = useSessionInfo();
+  const canCreateMembers = session?.role === "developer_superadmin";
 
   const [society, setSociety] = useState<SocietySummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,6 +112,7 @@ export default function SocietyDetailPage({
         </div>
       )}
 
+      <MemberImportAccessCard societyId={societyId} enabled={society.memberImportEnabled !== false} onEnabled={() => setSociety((current) => current ? { ...current, memberImportEnabled: true } : current)} />
       {canCreateMembers && <CreateMemberCard societyId={societyId} />}
 
       <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-5 text-sm text-brand-ink/70">
@@ -140,7 +144,7 @@ function CreateMemberCard({ societyId }: { societyId: string }) {
         setError(response.message || "The member could not be created.");
         return;
       }
-      setCreated(response.data);
+      setCreated(response.data); notifySocietyDirectoryChanged(societyId);
       setName("");
       setEmail("");
       setPhoneNumber("");

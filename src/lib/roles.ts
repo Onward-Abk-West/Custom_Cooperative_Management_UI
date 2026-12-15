@@ -62,6 +62,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", roles: "all" },
+  { label: "Societies Overview", href: "/societies", roles: ["developer_superadmin", "onward_superadmin"] },
   // Member-only pages. On phones these are the bottom tab bar
   // (components/member/MemberTabBar.tsx): Home is "Dashboard" above,
   // then Profile and Settings.

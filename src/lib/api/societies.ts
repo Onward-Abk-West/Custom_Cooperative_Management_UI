@@ -9,6 +9,7 @@ export interface SocietySummary {
    * assigns one (see assignSocietyCode); a society cannot import members
    * without it. */
   code?: string | null;
+  memberImportEnabled?: boolean;
 }
 
 export interface ListSocietiesData {
@@ -29,6 +30,21 @@ export function listSocieties(pageNumber = 1, pageSize = 20) {
 /** GET /api/v1/societies/{id} */
 export function getSociety(societyId: string) {
   return apiGet<ApiEnvelope<SocietySummary>>(`/api/v1/societies/${societyId}`);
+}
+
+export function enableMemberImport(societyId: string) {
+  return apiPost<ApiEnvelope<{ societyId: string; memberImportEnabled: boolean }>>(`/api/v1/developer-superadmin/societies/${societyId}/imports/members/enable`);
+}
+
+export interface SocietyOverviewItem {
+  id: string; name: string; code: string | null; memberCount: number; totalAmount: number;
+  transactionCount: number; categoryTotals: Record<string, number>; loansOutstanding: number;
+  activeLoanCount: number; repaymentRate: number | null; memberImportEnabled: boolean;
+}
+export function getSocietiesOverview(pageNumber: number, pageSize: number, search: string) {
+  const query = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
+  if (search.trim()) query.set("search", search.trim());
+  return apiGet<ApiEnvelope<{ items: SocietyOverviewItem[]; pageNumber: number; pageSize: number; totalCount: number; totalPages: number }>>(`/api/v1/societies/overview?${query}`);
 }
 
 /** POST /api/v1/developer-superadmin/societies */

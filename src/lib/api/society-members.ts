@@ -16,6 +16,9 @@ export interface SocietyMemberSummary {
   roles: string[];
   status: string;
   profilePictureUrl: string | null;
+  membershipNumber?: string | null;
+  joiningMonth?: number | null;
+  joiningYear?: number | null;
 }
 
 export interface ListSocietyMembersData {
@@ -32,9 +35,14 @@ export interface ListSocietyMembersData {
  * President/Admin requesting a society other than their own gets back
  * an empty page rather than a 403 — the backend scopes the query, it
  * doesn't reject it (see SocietyDataScope.ScopeUsers). */
-export function listSocietyMembers(societyId: string, pageNumber = 1, pageSize = 20, search?: string) {
+export type MemberSortField = "name" | "membershipNumber" | "enrolmentDate";
+export type MemberSortDirection = "asc" | "desc";
+
+export function listSocietyMembers(societyId: string, pageNumber = 1, pageSize = 20, search?: string, sortBy?: MemberSortField, sortDirection?: MemberSortDirection) {
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
   if (search?.trim()) params.set("search", search.trim());
+  if (sortBy) params.set("sortBy", sortBy);
+  if (sortDirection) params.set("sortDirection", sortDirection);
   return apiGet<ApiEnvelope<ListSocietyMembersData>>(
     `/api/v1/societies/${societyId}/members?${params.toString()}`
   );
