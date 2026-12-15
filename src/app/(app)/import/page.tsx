@@ -24,11 +24,14 @@ import {
   downloadMemberImportErrors,
   previewMemberImport,
   confirmMemberImport,
+  revalidateMemberImport,
+  type MemberImportRowEdit,
   type MemberImportPreviewData,
   MEMBER_IMPORT_WORKBOOK_SPEC,
   type MemberImportResultData,
 } from "@/lib/api/member-import";
 import { MemberImportPreview, ImportWarnings } from "@/components/member/MemberImportPreview";
+import { MemberImportRowEditor } from "@/components/member/MemberImportRowEditor";
 import { useSessionInfo } from "@/lib/use-session-info";
 import { useSociety } from "@/lib/society-context";
 
@@ -301,6 +304,8 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
   const [result, setResult] = useState<MemberImportResultData | null>(null);
   const [preview, setPreview] = useState<MemberImportPreviewData | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!preview) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [preview]);
   const expired = preview ? now >= Date.parse(preview.confirmationExpiresAtUtc) : false;
@@ -325,7 +330,7 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
     setResult(null);
     setSubmitting(true);
     try {
-      setPreview(null); setAcknowledged(false);
+      setPreview(null); setAcknowledged(false); setEditing(false); setNotice(null);
       const response = await previewMemberImport(societyId, file, transactionDate);
       if (!response.success || !response.data) {
         setError(response.message || "The import could not be completed.");
@@ -339,8 +344,25 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
     }
   }
 
+  async function saveRow(row: MemberImportRowEdit) {
+    if (!preview || expired || submitting) throw new Error("This preview is unavailable or expired. Preview the workbook again.");
+    setSubmitting(true); setError(null); setAcknowledged(false); setNotice(null);
+    try {
+      const response = await revalidateMemberImport(societyId, preview.previewId, preview.confirmationToken, [row]);
+      if (!response.success || !response.data) throw new Error(response.message || "Could not revalidate this row.");
+      setPreview(response.data); setNow(Date.now()); setEditing(false);
+      setNotice(`Row ${row.rowNumber} saved. All rows, warnings and totals have been revalidated. Review the refreshed summary before confirming.`);
+    } catch (err) {
+      const code = err instanceof ApiError ? (err.body as { code?: string } | null)?.code : undefined;
+      if (code === "MEMBER_IMPORT_CONFIRMATION_REJECTED" || code === "MEMBER_IMPORT_ALREADY_COMPLETED") {
+        setError(describeError(err, "This preview is no longer available.")); setPreview(null); setEditing(false);
+      }
+      throw err;
+    } finally { setSubmitting(false); }
+  }
+
   async function handleConfirm() {
-    if (!preview || expired || !acknowledged || submitting || !preview.validRecords.length) return;
+    if (!preview || expired || editing || !acknowledged || submitting || !preview.validRecords.length) return;
     setSubmitting(true); setError(null);
     try {
       const response = await confirmMemberImport(societyId, preview.previewId, preview.confirmationToken);
@@ -415,14 +437,17 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
       </section>
 
       {preview && <>
+        {notice && <p role="status" className="rounded-xl bg-brand-green/10 p-4 text-sm text-brand-green">{notice}</p>}
+        <MemberImportRowEditor key={preview.confirmationToken} preview={preview} disabled={expired || submitting} onEditingChange={(value) => { setEditing(value); if (value) setAcknowledged(false); }} onSave={saveRow} />
         <MemberImportPreview key={preview.previewId} preview={preview} />
         <ImportResult societyId={societyId} result={preview.summary} previewOnly />
         <section className="rounded-2xl border border-brand-gold/40 bg-surface-card p-5">
           <StepHeading step={3} title="Confirm import" />
           <p className="mt-2 text-sm text-brand-ink/65">Preview expires {new Date(preview.confirmationExpiresAtUtc).toLocaleString()}.</p>
           {expired ? <p role="alert" className="mt-3 text-sm font-semibold text-status-bad">This preview has expired. Preview the workbook again before importing.</p> :
-            <label className="mt-4 flex items-start gap-3 text-sm text-brand-ink"><input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} disabled={submitting} className="mt-1 accent-brand-green" />I have checked the members, balances and warnings and want to import the valid records.</label>}
-          <Button type="button" className="mt-4" onClick={() => void handleConfirm()} disabled={expired || !acknowledged || submitting || preview.validRecords.length === 0}>{submitting ? "Confirming…" : "Confirm and import"}</Button>
+            <label className="mt-4 flex items-start gap-3 text-sm text-brand-ink"><input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} disabled={submitting || editing} className="mt-1 accent-brand-green" />I have checked the members, balances and warnings and want to import the valid records.</label>}
+          {editing && <p className="mt-2 text-xs text-brand-ink/60">Finish editing or cancel the row before confirming.</p>}
+          <Button type="button" className="mt-4" onClick={() => void handleConfirm()} disabled={expired || editing || !acknowledged || submitting || preview.validRecords.length === 0}>{submitting ? "Processing…" : "Confirm and import"}</Button>
         </section>
       </>}
       {result && <ImportResult societyId={societyId} result={result} />}
@@ -538,7 +563,7 @@ function ImportResult({
             </p>
           )}
           <p className="mt-2 text-sm text-brand-ink/60">
-            {previewOnly ? "Correct these rows in the workbook and preview again, or confirm only the valid rows." : "To fix rejected rows, put only those corrected rows into a new workbook and preview it again. Do not reimport members that were already created."}
+            {previewOnly ? "Use Edit workbook rows above to fix rejected rows and revalidate, or confirm only the valid rows." : "To fix rejected rows, put only those corrected rows into a new workbook and preview it again. Do not reimport members that were already created."}
           </p>
           <div className="mt-3">
             <Table>

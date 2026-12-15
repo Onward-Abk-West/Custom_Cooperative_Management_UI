@@ -79,6 +79,13 @@ test("preview is multipart and confirmation sends only its issued token", async 
   await api.confirmMemberImport("society", "preview-id", "issued-token");
   assert.deepEqual(calls.at(-1).args, ["/api/v1/developer-superadmin/societies/society/imports/members/previews/preview-id/confirm", { confirmationToken: "issued-token" }]);
 });
+
+test("row revalidation sends raw corrections and the current token without altering financial precision", async () => {
+  const row = { rowNumber: 4, name: "Corrected Member", membershipNumber: "7", email: "", phoneNumber: "08012345678", enrolmentDate: "02/2000", openingBalances: { Shares: "123.45", Savings: "0", Household: "" } };
+  await load("lib/api/member-import.ts").revalidateMemberImport("society", "preview-id", "current-token", [row]);
+  assert.deepEqual(calls.at(-1).args, ["/api/v1/developer-superadmin/societies/society/imports/members/previews/preview-id/revalidate", { confirmationToken: "current-token", rows: [row] }]);
+  assert.equal(row.openingBalances.Shares, "123.45");
+});
 test("correction filters encode repeated issue parameters and human-readable enrolment label", async () => {
   const api = load("lib/api/profile-corrections.ts");
   await api.listProfileCorrections(2, 25, [0, 6]);

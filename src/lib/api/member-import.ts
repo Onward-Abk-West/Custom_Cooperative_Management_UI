@@ -74,9 +74,28 @@ export interface MemberImportPreviewData {
   previewId: string; societyId: string; confirmationExpiresAtUtc: string;
   confirmationToken: string; summary: MemberImportResultData;
   financialTotals: Record<string, number>;
+  editableRows?: MemberImportEditableRow[] | null;
   validRecords: { rowNumber: number; name: string; membershipNumber: string;
     email: string | null; phoneNumber: string | null; joiningMonth: number | null;
     joiningYear: number | null; openingBalances: Record<string, number> }[];
+}
+
+export interface MemberImportRowEdit {
+  rowNumber: number; name: string | null; membershipNumber: string | null;
+  email: string | null; phoneNumber: string | null; enrolmentDate: string | null;
+  openingBalances: Record<string, string | null>;
+}
+
+export interface MemberImportEditableRow extends MemberImportRowEdit {
+  serialNumber: string | null;
+}
+
+export function revalidateMemberImport(societyId: string, previewId: string,
+  confirmationToken: string, rows: MemberImportRowEdit[]) {
+  return apiPost<ApiEnvelope<MemberImportPreviewData>>(
+    `/api/v1/developer-superadmin/societies/${societyId}/imports/members/previews/${previewId}/revalidate`,
+    { confirmationToken, rows }
+  );
 }
 
 export function previewMemberImport(societyId: string, file: File, transactionDate: string) {
