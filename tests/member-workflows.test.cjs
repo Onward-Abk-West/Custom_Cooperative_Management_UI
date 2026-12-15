@@ -24,6 +24,60 @@ function load(relative) {
 const { profileChanges, enrolmentDate, completeMemberName } = load("lib/member-profile.ts");
 const profile = { name: "Amina Bello", email: "amina@example.test", phoneNumber: "08012345678", joiningMonth: 2, joiningYear: 2000 };
 
+const rowValidation = load("lib/import-row-validation.ts");
+const validRow = { rowNumber: 3, name: "Amina Bello", membershipNumber: "7", email: "amina@example.test", phoneNumber: "08031234567", enrolmentDate: "02/2000", openingBalances: { Shares: "123.45", Savings: "0" } };
+const inputIssues = (changes = {}, others = []) => rowValidation.validateImportRow({ ...validRow, ...changes }, others, "2026-12");
+
+test("valid input has no client errors, while corrections remove name/contact errors immediately", () => {
+  assert.deepEqual(inputIssues(), []);
+  assert.ok(inputIssues({ name: "Amina 2", email: "broken email", phoneNumber: "123" }).filter((issue) => issue.bad).length >= 3);
+  assert.deepEqual(inputIssues({ name: "Ọlá Adé", email: "new@example.test", phoneNumber: "+2348038352308" }), []);
+  assert.ok(inputIssues({ name: "A. Bello" }).some((issue) => issue.field === "NAME" && !issue.bad));
+});
+
+test("membership input detects range, format and duplicates before submission", () => {
+  for (const number of ["", "0", "1000000", "1.5", "ONWOO-000001"]) assert.ok(inputIssues({ membershipNumber: number }).some((issue) => issue.field === "MEM NO" && issue.bad), number);
+  assert.ok(!inputIssues({ membershipNumber: "999999" }).some((issue) => issue.bad));
+  assert.ok(inputIssues({ membershipNumber: "000007" }, [{ ...validRow, rowNumber: 4 }]).some((issue) => issue.field === "MEM NO" && issue.bad));
+});
+
+test("phone checks normalize Nigerian and international numbers and detect same-preview conflicts", () => {
+  assert.equal(rowValidation.normalizedImportPhone("0803 123 4567"), "+2348031234567");
+  assert.equal(rowValidation.normalizedImportPhone("2348031234567"), "+2348031234567");
+  assert.equal(rowValidation.normalizedImportPhone("+44 7911 123456"), "+447911123456");
+  assert.equal(rowValidation.normalizedImportPhone("0803abc4567"), null);
+  const issues = inputIssues({}, [{ ...validRow, rowNumber: 4, membershipNumber: "8", email: "AMINA@example.test", phoneNumber: "+2348031234567" }]);
+  assert.ok(issues.some((issue) => issue.field === "EMAIL ADDRESS" && !issue.bad));
+  assert.ok(issues.some((issue) => issue.field === "PHONE NUMBERS" && !issue.bad));
+});
+
+test("amount checks preserve decimal precision at the 18,2 boundary and allow zero/blank balances", () => {
+  for (const amount of ["", "0", "0.00", "1,250.50", ".50", "1.2300", "9999999999999999.99"]) assert.ok(!inputIssues({ openingBalances: { Shares: amount } }).some((issue) => issue.field === "Shares" && issue.bad), amount);
+  for (const amount of ["-1", "abc", "Infinity", "1,2", "1.234", "10000000000000000"]) assert.ok(inputIssues({ openingBalances: { Shares: amount } }).some((issue) => issue.field === "Shares" && issue.bad), amount);
+});
+
+test("month/year parsing supports workbook formats and serializes picker values for the API", () => {
+  for (const text of ["10/1999", "Oct 1999", "October 1999", "Oct,1999", "Oct1999", "1999-10"]) assert.equal(rowValidation.enrolmentMonthValue(text), "1999-10", text);
+  assert.equal(rowValidation.enrolmentMonthForApi("1999-10"), "10/1999");
+  assert.equal(rowValidation.enrolmentMonthValue("2/2000"), "2000-02");
+  for (const text of ["13/2000", "02/03/2000", "not a date"]) assert.equal(rowValidation.enrolmentMonthValue(text), null, text);
+  assert.ok(inputIssues({ enrolmentDate: "2027-01" }).some((issue) => issue.field === "ENROLMENT DATE" && issue.bad));
+  assert.ok(inputIssues({ enrolmentDate: "1899-12" }).some((issue) => issue.field === "ENROLMENT DATE" && issue.bad));
+  assert.ok(inputIssues({ enrolmentDate: "" }).some((issue) => issue.field === "ENROLMENT DATE" && !issue.bad));
+  assert.equal(rowValidation.currentEnrolmentMonth(new Date("2026-12-31T23:30:00Z")), "2027-01");
+});
+
+test("clearing unknown optional contacts and enrolment date leaves warnings rather than blocking save", () => {
+  const issues = inputIssues({ email: "", phoneNumber: "", enrolmentDate: "" });
+  assert.equal(issues.filter((issue) => issue.bad).length, 0);
+  assert.equal(issues.length, 3);
+});
+
+test("email feedback rejects malformed addresses and clears for valid replacements", () => {
+  for (const email of ["bad email", "a@@example.com", "a@example..com", ".a@example.com", "a@-example.com", "a@exam/ple.com"]) assert.ok(inputIssues({ email }).some((issue) => issue.field === "EMAIL ADDRESS" && issue.bad), email);
+  for (const email of ["amina+shares@example.com", "member@localhost", "amina@example.test"]) assert.ok(!inputIssues({ email }).some((issue) => issue.field === "EMAIL ADDRESS" && issue.bad), email);
+});
+
 test("membership labels show template numbers for every role except Developer Superadmin", () => {
   const { formatMembershipNumber } = load("lib/membership-number.ts");
   for (const role of ["member", "admin", "supervisor", "president", "onward_superadmin", null]) {
