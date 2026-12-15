@@ -190,3 +190,12 @@ test("superadmin overview and member-import activation use their scoped endpoint
   for (const role of ["developer_superadmin", "onward_superadmin"]) assert.ok(navItemsForRole(role).some((item) => item.href === "/societies"));
   for (const role of ["member", "admin", "supervisor", "president"]) assert.ok(!navItemsForRole(role).some((item) => item.href === "/societies"));
 });
+
+test("loan settings retain the default assets and send society-specific versioned selections", async () => {
+  const api = load("lib/api/loan-balance-settings.ts");
+  assert.deepEqual(api.DEFAULT_LOAN_BALANCE_CATEGORIES, ["Car Loan", "Building Loan", "Normal Loan"]);
+  await api.getLoanBalanceSettings("society");
+  assert.equal(calls.at(-1).args[0], "/api/v1/societies/society/loan-balance-settings");
+  await api.updateLoanBalanceSettings("society", ["Normal Loan", "Education Loan"], 3);
+  assert.deepEqual(calls.at(-1).args, ["/api/v1/societies/society/loan-balance-settings", { categories: ["Normal Loan", "Education Loan"], version: 3 }]);
+});

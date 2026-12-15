@@ -1,4 +1,5 @@
 import { Money } from "@/components/money/MoneyPopup";
+import type { ReactNode } from "react";
 
 /**
  * KPI stat tile — dataviz skill's "figure" contract: label, a
@@ -33,6 +34,7 @@ export interface StatCardProps {
   tone?: "green" | "red" | "blue" | "gold";
   /** Short context or data availability note below the figure. */
   note?: string;
+  action?: ReactNode;
 }
 
 function deltaSign(delta: string): 1 | -1 | 0 {
@@ -93,6 +95,7 @@ export function StatCard({
   valueColor = "var(--brand-ink)",
   tone,
   note,
+  action,
 }: StatCardProps) {
   const sign = delta ? deltaSign(delta) : 0;
   const isGood =
@@ -127,6 +130,7 @@ export function StatCard({
         {money !== undefined ? <Money value={money} label={label} /> : value}
       </p>
 
+      {action}
       {delta || (trend && trend.length >= 2) ? (
         <div className="flex items-center justify-between gap-3">
           {delta ? (
