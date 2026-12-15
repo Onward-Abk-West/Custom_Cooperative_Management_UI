@@ -19,6 +19,7 @@ The existing green, gold and cream theme, headings, cards, tables, buttons, navi
 
 ## Contract details
 
+- Editable member imports require the backend's `/previews/{previewId}/revalidate` endpoint and `editableRows` response field. Edit any source row, including rejected rows, in the in-app editor. Save reruns validation across the entire batch and refreshes the summary, warnings, totals and confirmation token. Confirmation is blocked while the editor is open and acknowledgement resets after saving. Failed saves retain the draft; cancel discards local edits. Existing previews without source rows must be uploaded again to enable editing. Deploy the backend first; the original XLSX remains unchanged.
 - Membership-number labels use the numeric template suffix (`ONWOO-000001` → `1`) for all roles except Developer Superadmin. Upload previews, warnings and rejection tables always use the numeric template label. API payloads, searches and record identifiers retain their original values. Existing unprefixed labels, including their leading zeros, remain unchanged.
 - The display label is **Enrolment date**, represented as month/year. API fields remain `joiningMonth`, `joiningYear` and `hasJoiningDate` for compatibility.
 - Profile PATCH omits untouched values and sends explicit null only when clearing a field. The server remains authoritative for contact uniqueness, preserving a login identifier and activation restrictions.

@@ -34,7 +34,7 @@ export function MemberImportPreview({ preview }: { preview: MemberImportPreviewD
       <TableCell><span className="block break-all">{member.email || "Email not recorded"}</span><span className="text-xs text-brand-ink/60">{member.phoneNumber || "Phone not recorded"}</span></TableCell>
       <TableCell>{enrolmentDate(member.joiningMonth, member.joiningYear)}</TableCell><TableCell><details><summary className="cursor-pointer text-brand-green-deep">View balances</summary><dl className="mt-2 space-y-1 text-xs">{Object.entries(member.openingBalances).map(([category, amount]) => <div key={category} className="flex justify-between gap-3"><dt>{category}</dt><dd className="tabular-nums">{money(amount)}</dd></div>)}</dl></details></TableCell>
     </TableRow>)}</TableBody></Table>
-    {!records.length && <p className="my-5 text-sm text-status-bad">No valid member records are available for confirmation. Correct the workbook and preview again.</p>}
+    {!records.length && <p className="my-5 text-sm text-status-bad">No valid member records are available for confirmation. Correct the rows above and save to revalidate, or upload a corrected workbook.</p>}
     <div className="mt-4"><Pagination pageNumber={page} pageSize={size} totalCount={records.length} totalPages={Math.max(1, Math.ceil(records.length / size))} onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }} /></div>
   </section>;
 }
