@@ -26,12 +26,13 @@ import {
   confirmMemberImport,
   revalidateMemberImport,
   type MemberImportRowEdit,
+  type MemberImportEditableRow,
   type MemberImportPreviewData,
   MEMBER_IMPORT_WORKBOOK_SPEC,
   type MemberImportResultData,
 } from "@/lib/api/member-import";
 import { MemberImportPreview, ImportWarnings } from "@/components/member/MemberImportPreview";
-import { MemberImportRowEditor } from "@/components/member/MemberImportRowEditor";
+import { MemberImportRowEditor, MemberImportRowDialog } from "@/components/member/MemberImportRowEditor";
 import { useSessionInfo } from "@/lib/use-session-info";
 import { useSociety } from "@/lib/society-context";
 
@@ -304,7 +305,8 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
   const [result, setResult] = useState<MemberImportResultData | null>(null);
   const [preview, setPreview] = useState<MemberImportPreviewData | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editingRow, setEditingRow] = useState<MemberImportEditableRow | null>(null);
+  const editing = editingRow !== null;
   const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!preview) return; const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, [preview]);
@@ -330,7 +332,7 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
     setResult(null);
     setSubmitting(true);
     try {
-      setPreview(null); setAcknowledged(false); setEditing(false); setNotice(null);
+      setPreview(null); setAcknowledged(false); setEditingRow(null); setNotice(null);
       const response = await previewMemberImport(societyId, file, transactionDate);
       if (!response.success || !response.data) {
         setError(response.message || "The import could not be completed.");
@@ -350,15 +352,22 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
     try {
       const response = await revalidateMemberImport(societyId, preview.previewId, preview.confirmationToken, [row]);
       if (!response.success || !response.data) throw new Error(response.message || "Could not revalidate this row.");
-      setPreview(response.data); setNow(Date.now()); setEditing(false);
+      setPreview(response.data); setNow(Date.now()); setEditingRow(null);
       setNotice(`Row ${row.rowNumber} saved. All rows, warnings and totals have been revalidated. Review the refreshed summary before confirming.`);
     } catch (err) {
       const code = err instanceof ApiError ? (err.body as { code?: string } | null)?.code : undefined;
       if (code === "MEMBER_IMPORT_CONFIRMATION_REJECTED" || code === "MEMBER_IMPORT_ALREADY_COMPLETED") {
-        setError(describeError(err, "This preview is no longer available.")); setPreview(null); setEditing(false);
+        setError(describeError(err, "This preview is no longer available.")); setPreview(null); setEditingRow(null);
       }
       throw err;
     } finally { setSubmitting(false); }
+  }
+
+  function openEditor(rowNumber: number) {
+    if (expired || submitting) return;
+    const row = preview?.editableRows?.find((item) => item.rowNumber === rowNumber);
+    if (!row) { setError("This row cannot be edited in the current preview. Preview the workbook again."); return; }
+    setAcknowledged(false); setEditingRow(row);
   }
 
   async function handleConfirm() {
@@ -438,9 +447,10 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
 
       {preview && <>
         {notice && <p role="status" className="rounded-xl bg-brand-green/10 p-4 text-sm text-brand-green">{notice}</p>}
-        <MemberImportRowEditor key={preview.confirmationToken} preview={preview} disabled={expired || submitting} onEditingChange={(value) => { setEditing(value); if (value) setAcknowledged(false); }} onSave={saveRow} />
+        <MemberImportRowEditor key={preview.confirmationToken} preview={preview} disabled={expired || submitting} onEdit={openEditor} />
         <MemberImportPreview key={preview.previewId} preview={preview} />
-        <ImportResult societyId={societyId} result={preview.summary} previewOnly />
+        <ImportResult societyId={societyId} result={preview.summary} previewOnly onEditRow={openEditor} canEditRow={(rowNumber) => Boolean(preview.editableRows?.some((row) => row.rowNumber === rowNumber))} editingDisabled={expired || submitting} />
+        {editingRow && <MemberImportRowDialog key={`${preview.confirmationToken}-${editingRow.rowNumber}`} row={editingRow} preview={preview} onClose={() => setEditingRow(null)} onSave={saveRow} />}
         <section className="rounded-2xl border border-brand-gold/40 bg-surface-card p-5">
           <StepHeading step={3} title="Confirm import" />
           <p className="mt-2 text-sm text-brand-ink/65">Preview expires {new Date(preview.confirmationExpiresAtUtc).toLocaleString()}.</p>
@@ -500,10 +510,16 @@ function ImportResult({
   societyId,
   result,
   previewOnly = false,
+  onEditRow,
+  canEditRow,
+  editingDisabled = false,
 }: {
   societyId: string;
   result: MemberImportResultData;
   previewOnly?: boolean;
+  onEditRow?: (rowNumber: number) => void;
+  canEditRow?: (rowNumber: number) => boolean;
+  editingDisabled?: boolean;
 }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -536,10 +552,10 @@ function ImportResult({
         <SummaryStat label="Financial records" value={result.financialRecordsCreated} />
       </dl>
 
-      <ImportWarnings warnings={result.rowWarnings ?? []} />
+      <ImportWarnings warnings={result.rowWarnings ?? []} onEditRow={previewOnly ? onEditRow : undefined} canEditRow={canEditRow} editingDisabled={editingDisabled} />
       {result.rejectedRows === 0 ? (
         <p className="mt-5 text-sm text-brand-ink/70">
-          {previewOnly ? "Every row passed validation. Confirm below to import the valid records." : "Every row was imported. Review the member profiles and financial records next."}
+          {previewOnly ? result.rowWarnings?.length ? "All rows are eligible for import, but some have warnings. Edit and revalidate the affected rows, or review the warnings before confirming." : "Every row passed validation. Confirm below to import the valid records." : "Every row was imported. Review the member profiles and financial records next."}
         </p>
       ) : (
         <div className="mt-6">
@@ -575,6 +591,7 @@ function ImportResult({
                   <TableHeaderCell>Membership no.</TableHeaderCell>
                   <TableHeaderCell>Field errors</TableHeaderCell>
                   <TableHeaderCell>Other reasons</TableHeaderCell>
+                  {previewOnly && onEditRow && <TableHeaderCell>Action</TableHeaderCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -610,6 +627,7 @@ function ImportResult({
                         "—"
                       )}
                     </TableCell>
+                    {previewOnly && onEditRow && <TableCell><Button type="button" variant="outline" aria-label={`Edit rejected row ${rowError.rowNumber}`} disabled={editingDisabled || canEditRow?.(rowError.rowNumber) === false} title={canEditRow?.(rowError.rowNumber) === false ? "Preview the workbook again to enable editing." : "Edit this row, then save and revalidate."} onClick={() => onEditRow(rowError.rowNumber)}>Edit and revalidate</Button></TableCell>}
                   </TableRow>
                 ))}
               </TableBody>

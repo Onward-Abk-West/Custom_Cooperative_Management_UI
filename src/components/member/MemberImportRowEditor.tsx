@@ -8,19 +8,17 @@ import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } fro
 import { FINANCIAL_CATEGORIES } from "@/lib/api/financial-transactions";
 import type { MemberImportEditableRow, MemberImportPreviewData, MemberImportRowEdit } from "@/lib/api/member-import";
 
-export function MemberImportRowEditor({ preview, disabled, onEditingChange, onSave }: {
+export function MemberImportRowEditor({ preview, disabled, onEdit }: {
   preview: MemberImportPreviewData; disabled: boolean;
-  onEditingChange: (editing: boolean) => void; onSave: (row: MemberImportRowEdit) => Promise<void>;
+  onEdit: (rowNumber: number) => void;
 }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
-  const [selected, setSelected] = useState<MemberImportEditableRow | null>(null);
   const [issuesOnly, setIssuesOnly] = useState(false);
   const rows = preview.editableRows ?? [];
   const issueRows = new Set([...preview.summary.rowErrors, ...preview.summary.rowWarnings].map((row) => row.rowNumber));
   const visible = issuesOnly ? rows.filter((row) => issueRows.has(row.rowNumber)) : rows;
-  function close() { setSelected(null); onEditingChange(false); }
-  if (!rows.length) return <p className="rounded-xl border border-brand-line p-4 text-sm text-brand-ink/60">Preview the workbook again to enable in-app row corrections.</p>;
+  if (!rows.length) return <p role="status" className="rounded-xl border border-brand-gold/40 bg-brand-gold/10 p-4 text-sm text-brand-ink/80">In-app editing is unavailable for this preview. Preview the workbook again. If editing remains unavailable, contact support before importing.</p>;
   return <section className="min-w-0 rounded-2xl border border-brand-line bg-surface-card p-5">
     <div className="flex flex-wrap items-start justify-between gap-3"><div>
       <p className="text-xs font-semibold uppercase tracking-widest text-brand-gold-dark">Correct before importing</p>
@@ -34,15 +32,14 @@ export function MemberImportRowEditor({ preview, disabled, onEditingChange, onSa
         {errors && <span className="rounded-full bg-status-bad/10 px-2.5 py-1 text-xs font-semibold text-status-bad">Rejected</span>}
         {warnings && <span className="rounded-full bg-brand-gold/15 px-2.5 py-1 text-xs font-semibold text-brand-gold-dark">{warnings.warnings.length} warning{warnings.warnings.length === 1 ? "" : "s"}</span>}
         {!errors && !warnings && <span className="text-xs font-semibold text-brand-green">Ready</span>}
-      </div></TableCell><TableCell><Button type="button" variant="outline" disabled={disabled} onClick={() => { setSelected(row); onEditingChange(true); }}>Edit row {row.rowNumber}</Button></TableCell></TableRow>;
+      </div></TableCell><TableCell><Button type="button" variant="outline" disabled={disabled} onClick={() => onEdit(row.rowNumber)}>Edit row {row.rowNumber}</Button></TableCell></TableRow>;
     })}</TableBody></Table></div>
     {!visible.length && <p className="py-5 text-sm text-brand-green">No rows match this filter.</p>}
     <div className="mt-4"><Pagination pageNumber={page} pageSize={size} totalCount={visible.length} totalPages={Math.max(1, Math.ceil(visible.length / size))} onPageChange={setPage} onPageSizeChange={(value) => { setSize(value); setPage(1); }} /></div>
-    {selected && <RowDialog key={selected.rowNumber} row={selected} preview={preview} onClose={close} onSave={onSave} />}
   </section>;
 }
 
-function RowDialog({ row, preview, onClose, onSave }: {
+export function MemberImportRowDialog({ row, preview, onClose, onSave }: {
   row: MemberImportEditableRow; preview: MemberImportPreviewData;
   onClose: () => void; onSave: (row: MemberImportRowEdit) => Promise<void>;
 }) {
