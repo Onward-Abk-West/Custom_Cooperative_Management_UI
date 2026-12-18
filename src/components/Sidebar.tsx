@@ -1,7 +1,8 @@
 "use client";
 
+import { useSocietyDirectory } from "@/lib/use-society-directory";
 import { Avatar } from "@/components/member/Avatar";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isSuperadmin, navItemsForRole, ROLE_LABELS, type Role } from "@/lib/roles";
@@ -156,13 +157,15 @@ export function Sidebar({
     getServerSnapshotCollapsed
   );
   const pathname = usePathname();
-  const items = navItemsForRole(role);
+  const items = useMemo(() => navItemsForRole(role), [role]);
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
   // The switcher below writes here, and any page (Members, in
   // particular) reads the same value back via useSociety() — see
   // src/lib/society-context.tsx. This replaces what used to be local
   // state that nothing outside Sidebar could see.
   const { societyId, setSocietyId } = useSociety();
+  const directory = useSocietyDirectory(societyId, items.some((item) => item.href === "/members"), role === "developer_superadmin");
+  const navigationItems = items.map((item) => ({ ...item, children: item.children?.filter((child) => child.href !== "/import" || directory.importEnabled) }));
   const [loggingOut, setLoggingOut] = useState(false);
   // Pending-request badge on the "PIN Reset Requests" item — only for
   // roles whose nav includes that item (the same four roles the endpoint
@@ -224,8 +227,10 @@ export function Sidebar({
   useEffect(() => {
     const activeParents = items.filter((item) => item.children?.some((child) =>
       pathname === child.href || pathname.startsWith(`${child.href}/`))).map((item) => item.href);
+    // Synchronize expanded navigation with the current route.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setExpandedMenus((current) => [...new Set([...current, ...activeParents])]);
-  }, [pathname, role]);
+  }, [pathname, items]);
 
   return (
     <>
@@ -312,21 +317,21 @@ export function Sidebar({
 
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 py-3">
           <ul className="flex flex-col gap-1">
-            {items.map((item) => {
+            {navigationItems.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`) ||
                 Boolean(item.children?.some((child) => pathname === child.href || pathname.startsWith(`${child.href}/`)));
               const hasChildren = Boolean(item.children?.length);
               const expanded = expandedMenus.includes(item.href);
               const ItemIcon = navIconFor(item.href);
               const badge =
-                item.href === PIN_RESETS_HREF && pinResetCount && pinResetCount > 0
+                item.href === "/members" && directory.count !== null ? directory.count.toLocaleString() : item.href === PIN_RESETS_HREF && pinResetCount && pinResetCount > 0
                   ? pinResetCount > 99
                     ? "99+"
                     : String(pinResetCount)
                   : item.href === "/financial-records" && monthlyImportDuePeriods.length > 0
                     ? "Due"
                     : null;
-              const badgeLabel = item.href === "/financial-records"
+              const badgeLabel = item.href === "/members" ? `${badge} total members` : item.href === "/financial-records"
                 ? "monthly import due"
                 : `${badge} pending`;
               return (
@@ -359,7 +364,7 @@ export function Sidebar({
                     {badge && (
                       <span
                         aria-label={badgeLabel}
-                        className={`inline-flex min-w-5 items-center justify-center rounded-full bg-status-bad px-1.5 text-[11px] font-bold leading-5 text-white ${
+                        className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold leading-5 ${item.href === "/members" ? "bg-brand-gold text-black" : "bg-status-bad text-white"} ${
                           collapsed ? "absolute right-1 top-1 !min-w-4 !px-1 !text-[10px] !leading-4" : "ml-auto"
                         }`}
                       >
@@ -377,7 +382,7 @@ export function Sidebar({
                     {item.children!.map((child) => {
                       const childActive = pathname === child.href || pathname.startsWith(`${child.href}/`);
                       const ChildIcon = navIconFor(child.iconHref ?? child.href);
-                      return <li key={child.href}><Link href={child.href} onClick={onCloseMobile} aria-current={childActive ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition ${childActive ? "bg-brand-green/15 text-brand-green-deep" : "text-brand-ink/65 hover:bg-brand-line/30 hover:text-brand-ink"}`}><ChildIcon className="h-4 w-4 shrink-0"/><span className="truncate">{child.label}</span></Link></li>;
+                      return <li key={child.href}><Link href={child.href} onClick={onCloseMobile} aria-current={childActive ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition ${childActive ? "bg-brand-green/15 text-brand-green-deep" : "text-brand-ink/65 hover:bg-brand-line/30 hover:text-brand-ink"}`}><ChildIcon className="h-4 w-4 shrink-0"/><span className="truncate">{child.label}</span>{child.href === "/members" && directory.count !== null && <span aria-label={`${directory.count.toLocaleString()} total members`} className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand-gold/20 px-1.5 text-[11px] font-bold leading-5 text-heading">{directory.count.toLocaleString()}</span>}</Link></li>;
                     })}
                   </ul>}
                 </li>

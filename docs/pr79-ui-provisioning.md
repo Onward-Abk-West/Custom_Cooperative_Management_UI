@@ -34,6 +34,10 @@ The existing green, gold and cream theme, headings, cards, tables, buttons, navi
 
 ## Validation
 
+- All Members supports server-wide name, membership-number and enrolment-date ordering in either direction. Membership number and enrolment date columns retain the role-based display rules. Members and All Members navigation badges show the selected society's unfiltered roster total, including zero.
+- Societies Overview is available to Developer and Onward Superadmins, with member counts, category totals, recorded transaction totals and loan metrics, plus a full-category table mode.
+- Member import closes after the first successful import and disappears from navigation. Developer Superadmin can enable another import from society management. Deploy the matching backend and apply `20261215155323_AddMemberImportAccess` first; it closes access for previously imported societies as well.
+- The dashboard's Loans outstanding card exposes **Configure loan calculation** to Supervisors and both superadmin roles. Select balance categories per society, save a versioned configuration or restore Car Loan/Building Loan/Normal Loan defaults. Each positive member/category balance counts as one active loan. The dashboard and societies overview refresh from the backend calculation; repayment rate remains a separate loan-book metric. Deploy the additional `AddSocietyLoanBalanceSettings` migration before this UI.
 - `npm ci`
 - `npm test`: profile PATCH semantics, enrolment formatting, full-name validation, first-time credentials, import preview/confirmation payloads, correction filters, request IDs, financial version/reason/zero payloads and navigation permissions.
 - `npm run build`

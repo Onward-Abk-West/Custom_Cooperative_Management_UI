@@ -3,6 +3,7 @@
 import { MembershipNumber } from "@/components/member/MembershipNumber";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Table,
   TableBody,
@@ -34,6 +35,7 @@ import {
 import { MemberImportPreview, ImportWarnings } from "@/components/member/MemberImportPreview";
 import { MemberImportRowEditor, MemberImportRowDialog } from "@/components/member/MemberImportRowEditor";
 import { useSessionInfo } from "@/lib/use-session-info";
+import { notifySocietyDirectoryChanged } from "@/lib/use-society-directory";
 import { useSociety } from "@/lib/society-context";
 
 /**
@@ -102,6 +104,8 @@ function describeError(err: unknown, fallback: string): string {
       ? (err.body as { code?: unknown }).code
       : undefined;
   switch (code) {
+    case "MEMBER_IMPORT_DISABLED":
+      return "Member import is closed for this society. A Developer Superadmin must re-enable it from society management.";
     case "SOCIETY_CODE_REQUIRED":
       return "This society has no code yet. Assign it in step 1, then import.";
     case "MEMBER_IMPORT_ALREADY_COMPLETED":
@@ -159,6 +163,7 @@ function SocietySetup({ societyId }: { societyId: string }) {
     );
   }
 
+  if (society.memberImportEnabled === false) return <section className="rounded-2xl border border-brand-line bg-surface-card p-6"><h2 className="font-heading text-xl font-bold text-heading">Member import closed</h2><p className="mt-2 text-sm text-brand-ink/70">This society has already completed its member import. A Developer Superadmin can re-enable one further import from the society management page.</p><Link href={`/societies/${societyId}`} className="mt-4 inline-block font-semibold text-brand-gold-dark hover:underline">Manage this society →</Link></section>;
   const hasCode = Boolean(society.code);
 
   return (
@@ -356,7 +361,7 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
       setNotice(`Row ${row.rowNumber} saved. All rows, warnings and totals have been revalidated. Review the refreshed summary before confirming.`);
     } catch (err) {
       const code = err instanceof ApiError ? (err.body as { code?: string } | null)?.code : undefined;
-      if (code === "MEMBER_IMPORT_CONFIRMATION_REJECTED" || code === "MEMBER_IMPORT_ALREADY_COMPLETED") {
+      if (code === "MEMBER_IMPORT_CONFIRMATION_REJECTED" || code === "MEMBER_IMPORT_ALREADY_COMPLETED" || code === "MEMBER_IMPORT_DISABLED") {
         setError(describeError(err, "This preview is no longer available.")); setPreview(null); setEditingRow(null);
       }
       throw err;
@@ -376,11 +381,11 @@ function ImportStep({ societyId, hasCode }: { societyId: string; hasCode: boolea
     try {
       const response = await confirmMemberImport(societyId, preview.previewId, preview.confirmationToken);
       if (!response.success || !response.data) throw new Error(response.message || "The import could not be confirmed.");
-      setResult(response.data); setPreview(null); setAcknowledged(false);
+      setResult(response.data); setPreview(null); setAcknowledged(false); notifySocietyDirectoryChanged(societyId);
     } catch (err) {
       setError(describeError(err, "The import could not be confirmed."));
       const code = err instanceof ApiError ? (err.body as { code?: string } | null)?.code : undefined;
-      if (code === "MEMBER_IMPORT_CONFIRMATION_REJECTED" || code === "MEMBER_IMPORT_ALREADY_COMPLETED") setPreview(null);
+      if (code === "MEMBER_IMPORT_CONFIRMATION_REJECTED" || code === "MEMBER_IMPORT_ALREADY_COMPLETED" || code === "MEMBER_IMPORT_DISABLED") setPreview(null);
     } finally { setSubmitting(false); }
   }
 
