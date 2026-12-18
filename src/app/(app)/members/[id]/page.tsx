@@ -4,6 +4,7 @@ import { useEffect, useState, use as usePromise } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/member/Avatar";
 import { MemberRecordsViewer } from "@/components/member/MemberRecordsViewer";
+import { MemberLoanSummary } from "@/components/member/MemberLoanSummary";
 import { Button } from "@/components/ui/Button";
 import { MemberProfileEditor } from "@/components/member/MemberProfileEditor";
 import { confirmAction } from "@/lib/feedback";
@@ -137,6 +138,8 @@ export default function MemberDetailPage({
           holderPictureUrl={profile.profilePictureUrl}
         />
       </section>
+
+      {role && role !== "member" && <MemberLoanSummary key={memberId} role={role} societyId={profile.societyId} memberId={memberId} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <MemberProfileEditor key={profile.userId} profile={profile} role={role} onChanged={setProfile} />

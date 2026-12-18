@@ -213,7 +213,8 @@ export function MemberRecordsViewer({
   /** True on the page an officer opens for someone else's records. */
   forOfficer?: boolean;
 }) {
-  const groups = useMemo(() => groupRecords(getMemberRecords()), []);
+  // Loan details come from the loan book, including approved amounts and repayments.
+  const groups = useMemo(() => groupRecords(getMemberRecords()).filter((group) => group.id !== "loans"), []);
   const [active, setActive] = useState(0);
   const [scope, setScope] = useState<Scope>({ kind: "all" });
   const [expandedIds, setExpandedIds] = useState<RecordGroupId[]>([]);

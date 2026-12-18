@@ -6,6 +6,7 @@ import { Avatar } from "./Avatar";
 import { ChevronRightIcon } from "./MemberIcons";
 import { MemberPageHeader } from "./MemberPageHeader";
 import { MemberRecordsViewer } from "./MemberRecordsViewer";
+import { MemberLoanSummary } from "./MemberLoanSummary";
 import { getMyProfile, type MemberProfileData } from "@/lib/api/members";
 import { PROFILE_PICTURE_EVENT } from "@/lib/api/profile-picture";
 
@@ -88,6 +89,7 @@ export function MemberHome({ fallbackName }: { fallbackName?: string }) {
       </Link>
 
       <MemberRecordsViewer holder={holder} holderPictureUrl={profile?.profilePictureUrl} />
+      {profile?.societyId && <MemberLoanSummary key={profile.societyId} role="member" societyId={profile.societyId} />}
     </div>
   );
 }
