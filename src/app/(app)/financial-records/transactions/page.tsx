@@ -1,22 +1,27 @@
 "use client";
 
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+import { formatMembershipNumber } from "@/lib/membership-number";
+
 import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { FINANCIAL_CATEGORIES, listFinancialTransactions, type FinancialTransactionFilters, type FinancialTransactionListItem } from "@/lib/api/financial-transactions";
+import { FinancialCorrectionForm } from "@/components/member/FinancialCorrectionForm";
 import { Money } from "@/components/money/MoneyPopup";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
-import { readSessionInfo } from "@/lib/session";
+import { useSessionInfo } from "@/lib/use-session-info";
 import { useSociety } from "@/lib/society-context";
-import { isSuperadmin, type Role } from "@/lib/roles";
+import { isSuperadmin } from "@/lib/roles";
 
 const DEFAULT_PAGE_SIZE = 25;
 
 export default function FinancialTransactionsPage() {
   const { societyId: selectedSocietyId } = useSociety();
-  const [role, setRole] = useState<Role | null>(null);
-  const [ownSocietyId, setOwnSocietyId] = useState("");
+  const { session } = useSessionInfo();
+  const role = session?.role ?? null;
+  const ownSocietyId = session?.societyId ?? "";
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = usePageSize(DEFAULT_PAGE_SIZE);
   const [rows, setRows] = useState<FinancialTransactionListItem[]>([]);
@@ -24,20 +29,20 @@ export default function FinancialTransactionsPage() {
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<FinancialTransactionListItem | null>(null);
   const [filters, setFilters] = useState<FinancialTransactionFilters>({});
   const [draft, setDraft] = useState<FinancialTransactionFilters>({});
   const societyId = role && isSuperadmin(role) ? selectedSocietyId : ownSocietyId;
 
   useEffect(() => {
-    const session = readSessionInfo();
-    setRole(session?.role ?? null);
-    setOwnSocietyId(session?.societyId ?? "");
-  }, []);
-
-  useEffect(() => {
-    if (!role || !societyId) { setRows([]); setTotalCount(0); return; }
+    if (!role || !societyId) return;
     let cancelled = false;
+    // Clear the active entry while loading a new society, filter or page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelected(null);
+    setEditing(false);
     setLoading(true);
     setError(null);
     listFinancialTransactions(role, societyId, filters, pageNumber, pageSize)
@@ -54,7 +59,7 @@ export default function FinancialTransactionsPage() {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [role, societyId, filters, pageNumber, pageSize]);
+  }, [role, societyId, filters, pageNumber, pageSize, revision]);
 
   const heading = useMemo(() => {
     if (!rows.length) return "Financial Transactions";
@@ -77,6 +82,7 @@ export default function FinancialTransactionsPage() {
 
   return <div className="flex min-w-0 flex-col gap-5">
     <header>
+      <button type="button" disabled={loading} onClick={() => setRevision((v) => v + 1)} className="float-right rounded-full border border-brand-line px-4 py-2 text-sm">Refresh</button>
       <h1 className="font-heading text-2xl font-bold text-heading">{heading}</h1>
       <p className="mt-1 text-sm text-brand-ink/60">Transactions for the selected society · {totalCount.toLocaleString()} total</p>
     </header>
@@ -93,9 +99,11 @@ export default function FinancialTransactionsPage() {
 
     {error && <p role="alert" className="rounded-xl bg-status-bad/10 p-3 text-sm text-status-bad">{error}</p>}
     {loading ? <div className="animate-pulse rounded-2xl bg-surface-card p-8 text-sm text-brand-ink/60">Loading transactions…</div> : rows.length === 0 ? <div className="rounded-2xl border border-dashed border-brand-line p-8 text-center text-sm text-brand-ink/60">No financial transactions match these filters.</div> :
-      <Table borderless className="min-w-[850px]"><TableHead className="border-b border-brand-line/70 bg-transparent"><TableRow><TableHeaderCell>Date</TableHeaderCell><TableHeaderCell>Transaction ID</TableHeaderCell><TableHeaderCell>Member</TableHeaderCell><TableHeaderCell>Category</TableHeaderCell><TableHeaderCell>Reference</TableHeaderCell><TableHeaderCell className="text-right">Amount</TableHeaderCell><TableHeaderCell>Action</TableHeaderCell></TableRow></TableHead><TableBody>{rows.map((row) => <TableRow key={row.id}><TableCell className="whitespace-nowrap">{new Date(`${row.transactionDate}T00:00:00Z`).toLocaleDateString()}</TableCell><TableCell className="font-mono text-xs">{row.id.slice(0, 8).toUpperCase()}</TableCell><TableCell><span className="font-medium">{row.memberName}</span>{row.membershipNumber && <span className="block text-xs text-brand-ink/50">{row.membershipNumber}</span>}</TableCell><TableCell>{row.category}</TableCell><TableCell>{row.referenceNumber ?? "—"}</TableCell><TableCell className="text-right font-semibold tabular-nums"><Money value={row.amount}/></TableCell><TableCell><button type="button" onClick={() => setSelected(row)} className="font-semibold text-brand-green-deep hover:underline">Details</button></TableCell></TableRow>)}</TableBody></Table>}
+      <Table borderless className="min-w-[850px]"><TableHead className="border-b border-brand-line/70 bg-transparent"><TableRow><TableHeaderCell>Date</TableHeaderCell><TableHeaderCell>Transaction ID</TableHeaderCell><TableHeaderCell>Member</TableHeaderCell><TableHeaderCell>Category</TableHeaderCell><TableHeaderCell>Reference</TableHeaderCell><TableHeaderCell className="text-right">Amount</TableHeaderCell><TableHeaderCell>Action</TableHeaderCell></TableRow></TableHead><TableBody>{rows.map((row) => <TableRow key={row.id}><TableCell className="whitespace-nowrap">{new Date(`${row.transactionDate}T00:00:00Z`).toLocaleDateString()}</TableCell><TableCell className="font-mono text-xs">{row.id.slice(0, 8).toUpperCase()}</TableCell><TableCell><span className="font-medium">{row.memberName}</span>{row.membershipNumber && <span className="block text-xs text-brand-ink/50"><MembershipNumber value={row.membershipNumber} /></span>}</TableCell><TableCell>{row.category}</TableCell><TableCell>{row.referenceNumber ?? "—"}</TableCell><TableCell className="text-right font-semibold tabular-nums"><Money value={row.amount}/></TableCell><TableCell><button type="button" onClick={() => { setEditing(false); setSelected(row); }} className="font-semibold text-brand-green-deep hover:underline">Details</button></TableCell></TableRow>)}</TableBody></Table>}
     <Pagination pageNumber={pageNumber} pageSize={pageSize} totalCount={totalCount} totalPages={totalPages} onPageChange={setPageNumber} onPageSizeChange={(size) => { setPageSize(size); setPageNumber(1); }} />
 
-    {selected && <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="presentation" onClick={() => setSelected(null)}><section role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface-card p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><h2 id="transaction-detail-title" className="font-heading text-xl font-bold">Transaction details</h2><button type="button" aria-label="Close" onClick={() => setSelected(null)} className="rounded-full px-2 py-1 text-xl">×</button></div><dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Member", selected.memberName], ["Membership no.", selected.membershipNumber ?? "N/A"], ["Category", selected.category], ["Amount", `₦${selected.amount.toLocaleString()}`], ["Transaction date", selected.transactionDate], ["Payment method", selected.paymentMethod ?? "N/A"], ["Reference", selected.referenceNumber ?? "N/A"], ["Recorded", new Date(selected.createdAtUtc).toLocaleString()], ["Record version", String(selected.version)]].map(([label, value]) => <div key={label} className="rounded-xl bg-brand-line/10 p-3"><dt className="text-xs text-brand-ink/55">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}</dl></section></div>}
+    {selected && <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="presentation" onClick={() => setSelected(null)}><section role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface-card p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><h2 id="transaction-detail-title" className="font-heading text-xl font-bold">Transaction details</h2><button type="button" aria-label="Close" onClick={() => setSelected(null)} className="rounded-full px-2 py-1 text-xl">×</button></div><dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Member", selected.memberName], ["Membership no.", formatMembershipNumber(selected.membershipNumber, role) ?? "N/A"], ["Category", selected.category], ["Amount", `₦${selected.amount.toLocaleString()}`], ["Transaction date", selected.transactionDate], ["Payment method", selected.paymentMethod ?? "N/A"], ["Reference", selected.referenceNumber ?? "N/A"], ["Recorded", new Date(selected.createdAtUtc).toLocaleString()], ["Record version", String(selected.version)]].map(([label, value]) => <div key={label} className="rounded-xl bg-brand-line/10 p-3"><dt className="text-xs text-brand-ink/55">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}</dl>{(role === "admin" || role === "developer_superadmin") && (editing
+      ? <FinancialCorrectionForm key={selected.id} transaction={selected} role={role} onCancel={() => setEditing(false)} onSaved={(updated) => { setRows((current) => current.map((row) => row.id === updated.id ? { ...row, ...updated } : row)); setSelected((current) => current?.id === updated.id ? { ...current, ...updated } : current); setEditing(false); }} />
+      : <button type="button" className="mt-5 rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-cream" onClick={() => setEditing(true)}>Correct entry</button>)}</section></div>}
   </div>;
 }

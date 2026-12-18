@@ -1,4 +1,4 @@
-import { apiDownload, apiFetch, type ApiEnvelope, type DownloadedFile } from "@/lib/api-client";
+import { apiDownload, apiFetch, apiPost, type ApiEnvelope, type DownloadedFile } from "@/lib/api-client";
 import { FINANCIAL_CATEGORIES } from "@/lib/api/financial-transactions";
 
 /**
@@ -32,10 +32,10 @@ export const MEMBER_IMPORT_WORKBOOK_SPEC = {
   headerRow: 2,
   firstDataRow: 3,
   minimumColumnCount: 18,
-  maximumColumnCount: 20,
+  maximumColumnCount: 21,
   identityColumns: ["S/N", "NAME", "MEM NO"],
   financialColumns: FINANCIAL_CATEGORIES,
-  optionalColumns: ["EMAIL", "PHONE NO"],
+  optionalColumns: ["EMAIL ADDRESS", "PHONE NUMBERS", "ENROLMENT DATE"],
 } as const;
 
 export interface MemberImportRowErrorData {
@@ -62,6 +62,55 @@ export interface MemberImportResultData {
   membersCreated: number;
   financialRecordsCreated: number;
   rowErrors: MemberImportRowErrorData[];
+  rowWarnings: MemberImportRowWarningData[];
+}
+
+export interface MemberImportRowWarningData {
+  rowNumber: number; serialNumber: string | null; membershipNumber: string | null;
+  memberName: string | null; warnings: MemberImportFieldErrorData[];
+}
+
+export interface MemberImportPreviewData {
+  previewId: string; societyId: string; confirmationExpiresAtUtc: string;
+  confirmationToken: string; summary: MemberImportResultData;
+  financialTotals: Record<string, number>;
+  editableRows?: MemberImportEditableRow[] | null;
+  validRecords: { rowNumber: number; name: string; membershipNumber: string;
+    email: string | null; phoneNumber: string | null; joiningMonth: number | null;
+    joiningYear: number | null; openingBalances: Record<string, number> }[];
+}
+
+export interface MemberImportRowEdit {
+  rowNumber: number; name: string | null; membershipNumber: string | null;
+  email: string | null; phoneNumber: string | null; enrolmentDate: string | null;
+  openingBalances: Record<string, string | null>;
+}
+
+export interface MemberImportEditableRow extends MemberImportRowEdit {
+  serialNumber: string | null;
+}
+
+export function revalidateMemberImport(societyId: string, previewId: string,
+  confirmationToken: string, rows: MemberImportRowEdit[]) {
+  return apiPost<ApiEnvelope<MemberImportPreviewData>>(
+    `/api/v1/developer-superadmin/societies/${societyId}/imports/members/previews/${previewId}/revalidate`,
+    { confirmationToken, rows }
+  );
+}
+
+export function previewMemberImport(societyId: string, file: File, transactionDate: string) {
+  const body = new FormData(); body.set("file", file); body.set("transactionDate", transactionDate);
+  return apiFetch<ApiEnvelope<MemberImportPreviewData>>(
+    `/api/v1/developer-superadmin/societies/${societyId}/imports/members/preview`,
+    { method: "POST", body }
+  );
+}
+
+export function confirmMemberImport(societyId: string, previewId: string, confirmationToken: string) {
+  return apiPost<ApiEnvelope<MemberImportResultData>>(
+    `/api/v1/developer-superadmin/societies/${societyId}/imports/members/previews/${previewId}/confirm`,
+    { confirmationToken }
+  );
 }
 
 /**

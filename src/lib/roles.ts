@@ -21,8 +21,8 @@
  *     unified src/app/login/page.tsx (which calls
  *     src/lib/api/account-identify.ts first) rather than a dedicated
  *     /forgot-pin page — that route still exists but just redirects here.
- *   - Profile-change review is an Admin responsibility — a Member has
- *     no self-service profile edit, only a request an Admin approves
+ *   - Profile-change review is a Supervisor responsibility — a Member has
+ *     no self-service profile edit, only a request a Supervisor approves
  *     or rejects. See src/lib/api/profile-update-requests.ts.
  *
  * getMockSession() (src/lib/mock-session.ts) is now only a fallback for
@@ -80,9 +80,7 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["admin", "developer_superadmin"],
     children: [
       { label: "Record Entry", href: "/financial-records", roles: ["admin", "developer_superadmin"] },
-      // Transaction browsing is intentionally withheld until a society-scoped,
-      // server-paginated GET endpoint exists. The API currently exposes writes,
-      // summaries, and exports only.
+      { label: "Transactions", href: "/financial-records/transactions", roles: ["admin", "developer_superadmin"] },
     ],
   },
   {
@@ -106,8 +104,8 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: "Profile Update Requests",
     href: "/profile-requests",
-    // AdminProfileUpdateRequestsController — Admin only.
-    roles: ["admin"],
+    // Profile correction reviews are restricted to Supervisors.
+    roles: ["supervisor"],
   },
   {
     label: "Assign Roles",
@@ -142,6 +140,7 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { label: "All Members", href: "/members", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"] },
       { label: "Member Import", href: "/import", roles: ["developer_superadmin"] },
+      { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"] },
     ],
   },
   {

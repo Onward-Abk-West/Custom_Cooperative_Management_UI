@@ -19,35 +19,18 @@ import {
   type PaymentMethod,
 } from "@/lib/api/financial-transactions";
 import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
-import { readSessionInfo } from "@/lib/session";
+import { useSessionInfo } from "@/lib/use-session-info";
 import { useSociety } from "@/lib/society-context";
-import type { Role } from "@/lib/roles";
 import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 
-/**
- * "Financial Records" (see src/lib/roles.ts's NAV_ITEMS) — recording a
- * transaction against a member's account. There is no list/read
- * endpoint on the backend yet (AbkWestCoop.Api.Controllers.
- * FinancialTransactionsControllers is create-only), so this page is
- * just the create form — same "show only my own most recent result"
- * pattern as (app)/records' request cards. Only two roles have a
- * create endpoint at all: Admin, implicitly scoped to their own
- * society (session.societyId), and Developer Superadmin, who picks a
- * society via the sidebar switcher (useSociety) exactly like
- * (app)/members does. Member picked by name/email/phone from the
- * society's roster — never a raw User ID.
- */
+/** Record member transactions and correct the most recently created entry. */
 export default function FinancialRecordsPage() {
-  const [role, setRole] = useState<Role | null>(null);
-  const [ownSocietyId, setOwnSocietyId] = useState<string>("");
+  const { session } = useSessionInfo();
+  const role = session?.role ?? null;
+  const ownSocietyId = session?.societyId ?? "";
   const { schedule, duePeriods } = useMonthlyImportSchedule(ownSocietyId, role === "admin");
 
-  useEffect(() => {
-    const info = readSessionInfo();
-    setRole(info?.role ?? null);
-    setOwnSocietyId(info?.societyId ?? "");
-  }, []);
 
   if (!role) {
     return <p className="text-sm text-brand-ink/60">Loading…</p>;
@@ -124,12 +107,12 @@ function DeveloperTransactionSection() {
     );
   }
   return (
-    <TransactionForm
+    <TransactionForm key={societyId}
       societyId={societyId}
       create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod) =>
         createFinancialTransactionForSociety(societyId, memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
       }
-      update={(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod) =>
+      update={(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod, correctionReason) =>
         updateFinancialTransactionForSociety(
           societyId,
           transactionId,
@@ -138,7 +121,8 @@ function DeveloperTransactionSection() {
           transactionDate,
           version,
           referenceNumber,
-          paymentMethod
+          paymentMethod,
+          correctionReason
         )
       }
     />
@@ -147,13 +131,13 @@ function DeveloperTransactionSection() {
 
 function AdminTransactionCard({ societyId }: { societyId: string }) {
   return (
-    <TransactionForm
+    <TransactionForm key={societyId}
       societyId={societyId}
       create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod) =>
         createFinancialTransactionAsAdmin(memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
       }
-      update={(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod) =>
-        updateFinancialTransactionAsAdmin(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod)
+      update={(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod, correctionReason) =>
+        updateFinancialTransactionAsAdmin(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod, correctionReason)
       }
     />
   );
@@ -180,7 +164,8 @@ function TransactionForm({
     transactionDate: string,
     version: number,
     referenceNumber: string,
-    paymentMethod: PaymentMethod | ""
+    paymentMethod: PaymentMethod | "",
+    correctionReason?: string
   ) => Promise<ApiEnvelope<UpdatedFinancialTransactionData>>;
 }) {
   const [roster, setRoster] = useState<SocietyMemberSummary[]>([]);
@@ -197,13 +182,15 @@ function TransactionForm({
 
   useEffect(() => {
     let cancelled = false;
-    setRosterLoading(true);
     listSocietyMembers(societyId, 1, 100)
       .then((response) => {
         if (cancelled) return;
         if (response.success && response.data) {
           setRoster(response.data.items);
         }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "The member list could not be loaded.");
       })
       .finally(() => {
         if (!cancelled) setRosterLoading(false);
@@ -370,7 +357,8 @@ function RecordedTransactionCard({
     transactionDate: string,
     version: number,
     referenceNumber: string,
-    paymentMethod: PaymentMethod | ""
+    paymentMethod: PaymentMethod | "",
+    correctionReason?: string
   ) => Promise<ApiEnvelope<UpdatedFinancialTransactionData>>;
 }) {
   const [current, setCurrent] = useState(transaction);
@@ -384,6 +372,7 @@ function RecordedTransactionCard({
   const [transactionDate, setTransactionDate] = useState(transaction.transactionDate);
   const [referenceNumber, setReferenceNumber] = useState(transaction.referenceNumber ?? "");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">(transaction.paymentMethod ?? "");
+  const [correctionReason, setCorrectionReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -404,7 +393,7 @@ function RecordedTransactionCard({
     if (!await confirmAction("Update this transaction?", "The existing transaction values will be replaced.", "Save changes")) return;
     setSubmitting(true);
     try {
-      const response = await onUpdate(current.id, category, parsedAmount, transactionDate, current.version, referenceNumber, paymentMethod);
+      const response = await onUpdate(current.id, category, parsedAmount, transactionDate, current.version, referenceNumber, paymentMethod, correctionReason);
       if (!response.success || !response.data) {
         setError(response.message || "The transaction could not be updated.");
         return;
@@ -414,7 +403,8 @@ function RecordedTransactionCard({
       setEditing(false);
       await showSuccess("Transaction updated", response.message || "The transaction changes were saved.");
     } catch (err) {
-      const message = err instanceof ApiError ? err.message || "The transaction could not be updated." : "Could not reach the server.";
+      const conflict = err instanceof ApiError && (err.body as { code?: string } | null)?.code === "FINANCIAL_TRANSACTION_CONFLICT";
+      const message = conflict ? "This entry changed. Reload its current version from Financial Transactions before editing again." : err instanceof ApiError ? err.message || "The transaction could not be updated." : "Could not reach the server.";
       setError(message); await showError("Transaction not updated", message);
     } finally {
       setSubmitting(false);
@@ -497,6 +487,7 @@ function RecordedTransactionCard({
               </select>
             </div>
           </div>
+          <Input id={`edit-reason-${current.id}`} label="Correction reason (optional)" value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} maxLength={500} />
           <div className="flex gap-2">
             <Button type="submit" disabled={submitting}>
               {submitting ? "Saving…" : "Save correction"}
