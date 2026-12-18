@@ -16,6 +16,7 @@ export interface SocietyMemberSummary {
   roles: string[];
   status: string;
   profilePictureUrl: string | null;
+  membershipNumber: string | null;
 }
 
 export interface ListSocietyMembersData {

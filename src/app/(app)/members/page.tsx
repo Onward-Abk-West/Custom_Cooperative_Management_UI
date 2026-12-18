@@ -102,11 +102,7 @@ export default function MembersPage() {
   );
 }
 
-/**
- * A live filter, not a lookup-by-ID box — matches by name, email or
- * phone number. Member IDs are never surfaced as something a person
- * types or reads here; see MembersRoster for how the match is applied.
- */
+/** Search the society roster by name, email, member number or phone. */
 function MemberFilterBox({
   value,
   onChange,
@@ -121,7 +117,7 @@ function MemberFilterBox({
         label="Filter members"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search by name, email or phone"
+        placeholder="Search by name, email or member number"
       />
     </div>
   );
@@ -205,6 +201,7 @@ function MembersRoster({
           <TableHead>
             <TableRow>
               <TableHeaderCell>Name</TableHeaderCell>
+              <TableHeaderCell>Member number</TableHeaderCell>
               <TableHeaderCell>Email</TableHeaderCell>
               <TableHeaderCell>Phone</TableHeaderCell>
               <TableHeaderCell>Roles</TableHeaderCell>
@@ -221,6 +218,7 @@ function MembersRoster({
                     {member.name || "—"}
                   </div>
                 </TableCell>
+                <TableCell>{member.membershipNumber || "—"}</TableCell>
                 <TableCell>{member.email || "—"}</TableCell>
                 <TableCell>{member.phoneNumber || "—"}</TableCell>
                 <TableCell>{member.roles.join(", ") || "—"}</TableCell>

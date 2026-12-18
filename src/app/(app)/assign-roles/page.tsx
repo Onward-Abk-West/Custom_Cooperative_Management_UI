@@ -30,8 +30,10 @@ import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { confirmAction } from "@/lib/feedback";
+import { Pagination } from "@/components/ui/Pagination";
+import { usePageSize } from "@/lib/use-page-size";
 
-const MAX_PAGE_SIZE = 100;
+const DEFAULT_PAGE_SIZE = 25;
 
 type RoleKind = "Supervisor" | "President";
 type AssignableRole = RoleKind | "Admin";
@@ -134,16 +136,33 @@ function AssignRolesTable({ societyId, role }: { societyId: string; role: Role }
   const [warnings, setWarnings] = useState<Warning[]>([]);
   const [actingKey, setActingKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<Record<string, AssignableRole | "">>({});
+  const [pageNumber, setPageNumber] = useState(1);
+  const [pageSize, setPageSize] = usePageSize(DEFAULT_PAGE_SIZE);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPageNumber(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   useEffect(() => {
     setError(null);
     setNotice(null);
+    setPageNumber(1);
+    setSelected({});
   }, [societyId]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    listSocietyMembers(societyId, 1, MAX_PAGE_SIZE)
+    listSocietyMembers(societyId, pageNumber, pageSize, search)
       .then((response) => {
         if (cancelled) return;
         if (!response.success || !response.data) {
@@ -151,6 +170,8 @@ function AssignRolesTable({ societyId, role }: { societyId: string; role: Role }
           return;
         }
         setRoster(response.data.items);
+        setTotalCount(response.data.totalCount);
+        setTotalPages(response.data.totalPages);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -164,13 +185,10 @@ function AssignRolesTable({ societyId, role }: { societyId: string; role: Role }
     return () => {
       cancelled = true;
     };
-  }, [societyId]);
+  }, [societyId, pageNumber, pageSize, search, refreshKey]);
 
   async function refreshRoster() {
-    const response = await listSocietyMembers(societyId, 1, MAX_PAGE_SIZE);
-    if (response.success && response.data) {
-      setRoster(response.data.items);
-    }
+    setRefreshKey((key) => key + 1);
   }
 
   function pushWarning(text: string) {
@@ -353,19 +371,28 @@ function AssignRolesTable({ societyId, role }: { societyId: string; role: Role }
         </p>
       )}
 
+      <label className="flex max-w-md flex-col gap-1.5 text-sm font-medium text-brand-ink">
+        Search members
+        <input type="search" value={searchInput} maxLength={100}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search by name, email or member number"
+          className="rounded-xl border border-brand-line bg-surface-card px-3 py-2 text-brand-ink outline-none focus:border-brand-gold" />
+      </label>
+
       {loading ? (
         <div className="rounded-2xl border border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
           Loading members…
         </div>
       ) : roster.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
-          No members yet in this society.
+          {search ? "No members match your search." : "No members yet in this society."}
         </div>
       ) : (
         <Table>
           <TableHead>
             <TableRow>
               <TableHeaderCell>Member</TableHeaderCell>
+              <TableHeaderCell>Member number</TableHeaderCell>
               <TableHeaderCell>Roles</TableHeaderCell>
               <TableHeaderCell>Role</TableHeaderCell>
             </TableRow>
@@ -392,6 +419,7 @@ function AssignRolesTable({ societyId, role }: { societyId: string; role: Role }
                       </span>
                     </div>
                   </TableCell>
+                  <TableCell>{member.membershipNumber || "—"}</TableCell>
                   <TableCell>{member.roles.join(", ") || "—"}</TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-2">
@@ -456,6 +484,8 @@ function AssignRolesTable({ societyId, role }: { societyId: string; role: Role }
           </TableBody>
         </Table>
       )}
+      <Pagination pageNumber={pageNumber} pageSize={pageSize} totalCount={totalCount} totalPages={totalPages}
+        onPageChange={setPageNumber} onPageSizeChange={(size) => { setPageSize(size); setPageNumber(1); }} />
     </div>
   );
 }
