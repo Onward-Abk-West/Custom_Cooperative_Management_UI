@@ -16,6 +16,7 @@ export interface LoanItem {
   totalRepaid: number;
   outstandingBalance: number;
   approvalDate: string;
+  approvedOn: string | null;
   tenorMonths: number | null;
   status: LoanStatus;
   disbursedAtUtc: string | null;
@@ -56,8 +57,16 @@ export function createLoan(role: Role, societyId: string, request: {
   return apiPost<ApiEnvelope<LoanItem>>(loansPath(role, societyId), request);
 }
 
-export function disburseLoan(role: Role, societyId: string, loanId: string, approvedAmount: number) {
-  return apiPost<ApiEnvelope<{ loan: LoanItem }>>(`${loansPath(role, societyId)}/${encodeURIComponent(loanId)}/disburse`, { approvedAmount });
+export function disburseLoan(role: Role, societyId: string, loanId: string, approvedAmount: number, approvedOn: string) {
+  return apiPost<ApiEnvelope<{ loan: LoanItem }>>(`${loansPath(role, societyId)}/${encodeURIComponent(loanId)}/disburse`, { approvedAmount, approvedOn });
+}
+
+export interface LoanMember { userId: string; name: string | null; email: string | null; membershipNumber: string | null; }
+export interface LoanMemberPage { items: LoanMember[]; pageNumber: number; pageSize: number; totalCount: number; totalPages: number; }
+export function listLoanMembers(role: Role, societyId: string, search: string, pageNumber: number, pageSize = 25) {
+  const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
+  if (search.trim()) params.set("search", search.trim());
+  return apiGet<ApiEnvelope<LoanMemberPage>>(`${loansPath(role, societyId)}/members?${params}`);
 }
 
 export function recordLoanRepayment(role: Role, societyId: string, loanId: string, request: {

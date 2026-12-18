@@ -2,12 +2,12 @@
 
 import { MembershipNumber } from "@/components/member/MembershipNumber";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Pagination } from "@/components/ui/Pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
 import { Money } from "@/components/money/MoneyPopup";
 import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
-import { canManageLoans, createLoan, disburseLoan, getLoanDocument, listLoans, recordLoanRepayment, uploadLoanForm, type LoanItem, type LoanStatus, type LoanType } from "@/lib/api/loans";
+import { canManageLoans, createLoan, disburseLoan, getLoanDocument, listLoans, listLoanMembers, recordLoanRepayment, uploadLoanForm, type LoanItem, type LoanStatus, type LoanType, type LoanMember } from "@/lib/api/loans";
 import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { usePageSize } from "@/lib/use-page-size";
@@ -43,6 +43,7 @@ export default function LoansPage() {
   const [disbursingId, setDisbursingId] = useState<string | null>(null);
   const [disburseTarget, setDisburseTarget] = useState<LoanItem | null>(null);
   const [approvedAmount, setApprovedAmount] = useState("");
+  const [approvedOn, setApprovedOn] = useState(today());
   const societyId = role === "developer_superadmin" || role === "onward_superadmin" ? selectedSociety : ownSocietyId;
 
   useEffect(() => {
@@ -123,7 +124,7 @@ export default function LoansPage() {
           if (!await confirmAction("Confirm disbursement?", `Disburse ₦${value.toLocaleString()} to ${disburseTarget.memberName}?`, "Disburse")) return;
           setDisbursingId(disburseTarget.id);
           try {
-            const response = await disburseLoan(role, societyId, disburseTarget.id, value);
+            const response = await disburseLoan(role, societyId, disburseTarget.id, value, approvedOn);
             if (!response.success) throw new Error(response.message || "Disbursement failed.");
             setDisburseTarget(null); refresh();
             await showSuccess("Loan disbursed", "The approved amount is now recorded as the member's loan.");
@@ -131,6 +132,7 @@ export default function LoansPage() {
           finally { setDisbursingId(null); }
         }}>
           <label className="text-sm font-semibold">Approved amount<input required type="number" min="0.01" step="0.01" max={disburseTarget.requestedAmount ?? disburseTarget.principalAmount} value={approvedAmount} onChange={(e) => setApprovedAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2" /></label>
+          <label className="text-sm font-semibold">Approval date<input required type="date" min={disburseTarget.approvalDate} max={today()} value={approvedOn} onChange={(e) => setApprovedOn(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2" /></label>
           <div className="flex justify-end gap-2"><button type="button" disabled={!!disbursingId} onClick={() => setDisburseTarget(null)} className="rounded-full border border-brand-line px-4 py-2">Cancel</button><button disabled={!!disbursingId} className="rounded-full bg-brand-green px-4 py-2 font-semibold text-brand-cream disabled:opacity-60">{disbursingId ? "Processing…" : "Approve and disburse"}</button></div>
         </form>
       </section>
@@ -140,13 +142,17 @@ export default function LoansPage() {
   </main>;
 
   async function handleDisburse(loan: LoanItem) {
-    setApprovedAmount(""); setDisburseTarget(loan);
+    setApprovedAmount(""); setApprovedOn(today()); setDisburseTarget(loan);
   }
 }
 
 function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; societyId: string; onClose: () => void; onCreated: () => void }) {
   const [memberSearch, setMemberSearch] = useState("");
-  const [members, setMembers] = useState<SocietyMemberSummary[]>([]);
+  const [members, setMembers] = useState<LoanMember[]>([]);
+  const [selectedMember, setSelectedMember] = useState<LoanMember | null>(null);
+  const [memberPage, setMemberPage] = useState(1);
+  const [memberPages, setMemberPages] = useState(0);
+  const [memberCount, setMemberCount] = useState(0);
   const [memberId, setMemberId] = useState("");
   const [memberLoading, setMemberLoading] = useState(false);
   const [amount, setAmount] = useState("");
@@ -160,19 +166,22 @@ function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; s
   const [error, setError] = useState<string | null>(null);
   const requestKey = useRef<string | null>(null);
   const uploadedFormId = useRef<string | null>(null);
-  const selectedMember = useMemo(() => members.find((member) => member.userId === memberId), [members, memberId]);
 
   useEffect(() => {
     let cancelled = false;
     setMemberLoading(true);
     const timer = window.setTimeout(() => {
-      listSocietyMembers(societyId, 1, 25, memberSearch)
-        .then((response) => { if (!cancelled && response.success && response.data) setMembers(response.data.items.filter((member) => member.roles.includes("Member") && member.status === "Active")); })
+      listLoanMembers(role, societyId, memberSearch, memberPage)
+        .then((response) => {
+          if (cancelled) return;
+          if (!response.success || !response.data) throw new Error(response.message || "Member search could not be loaded.");
+          setMembers(response.data.items); setMemberPages(response.data.totalPages); setMemberCount(response.data.totalCount);
+        })
         .catch(() => { if (!cancelled) setError("Member search could not be loaded."); })
         .finally(() => { if (!cancelled) setMemberLoading(false); });
     }, 200);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [societyId, memberSearch]);
+  }, [role, societyId, memberSearch, memberPage]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -203,8 +212,27 @@ function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; s
 
   return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3 sm:p-5" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-entry-heading" onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-surface-card p-5 shadow-2xl sm:p-7"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-entry-heading" className="font-heading text-xl font-bold text-heading">Loan Entry</h2><p className="mt-1 text-sm text-brand-ink/60">Submit the signed form to create a pending request. Enter the approved amount when disbursing.</p></div><button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-2xl leading-none">×</button></div>
     <form onSubmit={submit} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <label className="text-sm font-semibold sm:col-span-2">Find active member<input value={memberSearch} onChange={(e) => { setMemberSearch(e.target.value); setMemberId(""); }} placeholder="Search by name, phone, or membership number" className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
-      <label className="text-sm font-semibold sm:col-span-2">Member<select required value={memberId} onChange={(e) => setMemberId(e.target.value)} disabled={memberLoading} className="mt-1 w-full rounded-xl border border-brand-line bg-surface-card px-3 py-2.5 text-sm font-normal"><option value="">{memberLoading ? "Searching…" : "Select an active member"}</option>{members.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.phoneNumber || member.email || "Member"}{member.phoneNumber ? ` · ${member.phoneNumber}` : ""}</option>)}</select></label>
+      <div className="sm:col-span-2">
+        <label htmlFor="loan-member-search" className="text-sm font-semibold">Member</label>
+        <details className="mt-1 rounded-xl border border-brand-line bg-surface-card">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm">{selectedMember ? `${selectedMember.name || selectedMember.email || "Member"} · ${selectedMember.membershipNumber || "No number"}` : "Search and select an active member"}</summary>
+          <div className="border-t border-brand-line p-3">
+            <input id="loan-member-search" type="search" maxLength={100} value={memberSearch} onChange={(e) => { setMemberSearch(e.target.value); setMemberPage(1); }} placeholder="Search name, email or member number" className="w-full rounded-xl border border-brand-line bg-transparent px-3 py-2 text-sm" />
+            <div className="mt-2 max-h-48 overflow-y-auto" aria-live="polite">
+              {memberLoading ? <p className="p-2 text-sm">Searching…</p> : members.length === 0 ? <p className="p-2 text-sm">No matching active members.</p> : members.map((member) =>
+                <button key={member.userId} type="button" onClick={(e) => {
+                  setMemberId(member.userId); setSelectedMember(member); e.currentTarget.closest("details")?.removeAttribute("open");
+                }} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-brand-line/25 focus:bg-brand-line/25">
+                  {member.name || member.email || "Member"} <span className="text-brand-ink/60">· {member.membershipNumber || "No number"}</span>
+                </button>)}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span>{memberCount} matches · Page {memberPage} of {Math.max(1, memberPages)}</span>
+              <div className="flex gap-2"><button type="button" disabled={memberPage <= 1 || memberLoading} onClick={() => setMemberPage((p) => p - 1)} className="rounded border border-brand-line px-2 py-1 disabled:opacity-40">Previous</button><button type="button" disabled={memberPage >= memberPages || memberLoading} onClick={() => setMemberPage((p) => p + 1)} className="rounded border border-brand-line px-2 py-1 disabled:opacity-40">Next</button></div>
+            </div>
+          </div>
+        </details>
+      </div>
       <label className="text-sm font-semibold">Loan type<select value={loanType} onChange={(e) => setLoanType(e.target.value as LoanType)} className="mt-1 w-full rounded-xl border border-brand-line bg-surface-card px-3 py-2.5 text-sm font-normal">{Object.entries(LOAN_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label className="text-sm font-semibold">Requested amount<input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
       <label className="text-sm font-semibold">Request date<input required type="date" max={today()} value={approvalDate} onChange={(e) => setApprovalDate(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
@@ -274,7 +302,7 @@ function LoanDetails({ loan, role, societyId, onClose }: { loan: LoanItem; role:
     } catch (err) { setDocumentError(err instanceof Error ? err.message : "The signed loan form is unavailable."); }
     finally { setDocumentLoading(false); }
   }
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-details-heading" onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface-card p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-details-heading" className="font-heading text-xl font-bold">Loan details</h2><p className="mt-1 text-sm text-brand-ink/60">{loan.memberName} · {loan.status}</p></div><button type="button" aria-label="Close" onClick={onClose} className="text-2xl">×</button></div><dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Loan type", loan.loanType ? LOAN_TYPES[loan.loanType] : "Not recorded"], ["Requested", loan.requestedAmount != null ? `₦${loan.requestedAmount.toLocaleString()}` : "Not recorded"], ["Approved amount", loan.status === "Pending" ? "Pending" : `₦${loan.principalAmount.toLocaleString()}`], ["Total repaid", `₦${loan.totalRepaid.toLocaleString()}`], ["Outstanding", `₦${loan.outstandingBalance.toLocaleString()}`], ["Request date", loan.approvalDate], ["Tenor", loan.tenorMonths ? `${loan.tenorMonths} months` : "Not specified"], ["Disbursed", loan.disbursedAtUtc ? new Date(loan.disbursedAtUtc).toLocaleString() : "No"], ["Remarks", loan.remarks || "—"]].map(([label, value]) => <div key={label} className="rounded-xl bg-brand-line/10 p-3"><dt className="text-xs text-brand-ink/55">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}</dl>{role !== "member" && <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={documentLoading} onClick={() => void openDocument()} className="rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-cream disabled:opacity-60">{documentLoading ? "Preparing document…" : "View / download signed form"}</button>{documentError && <p role="alert" className="text-sm text-status-bad">{documentError}</p>}</div>}</section></div>;
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-details-heading" onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface-card p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-details-heading" className="font-heading text-xl font-bold">Loan details</h2><p className="mt-1 text-sm text-brand-ink/60">{loan.memberName} · {loan.status}</p></div><button type="button" aria-label="Close" onClick={onClose} className="text-2xl">×</button></div><dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Loan type", loan.loanType ? LOAN_TYPES[loan.loanType] : "Not recorded"], ["Requested", loan.requestedAmount != null ? `₦${loan.requestedAmount.toLocaleString()}` : "Not recorded"], ["Approved amount", loan.status === "Pending" ? "Pending" : `₦${loan.principalAmount.toLocaleString()}`], ["Total repaid", `₦${loan.totalRepaid.toLocaleString()}`], ["Outstanding", `₦${loan.outstandingBalance.toLocaleString()}`], ["Request date", loan.approvalDate], ["Approval date", loan.approvedOn || "Pending / not recorded"], ["Tenor", loan.tenorMonths ? `${loan.tenorMonths} months` : "Not specified"], ["Disbursed", loan.disbursedAtUtc ? new Date(loan.disbursedAtUtc).toLocaleString() : "No"], ["Remarks", loan.remarks || "—"]].map(([label, value]) => <div key={label} className="rounded-xl bg-brand-line/10 p-3"><dt className="text-xs text-brand-ink/55">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}</dl>{role !== "member" && <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={documentLoading} onClick={() => void openDocument()} className="rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-cream disabled:opacity-60">{documentLoading ? "Preparing document…" : "View / download signed form"}</button>{documentError && <p role="alert" className="text-sm text-status-bad">{documentError}</p>}</div>}</section></div>;
 }
 
 
