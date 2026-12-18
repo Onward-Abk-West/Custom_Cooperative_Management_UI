@@ -186,7 +186,7 @@ export function InstallPrompt({
         <div
           role="dialog"
           aria-label="Install on iPhone"
-          className={`absolute top-full z-50 mt-2 w-64 rounded-2xl border border-brand-line bg-brand-cream p-4 text-left text-xs leading-relaxed text-brand-ink shadow-xl ${
+          className={`absolute top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-brand-line bg-brand-cream p-4 text-left text-xs leading-relaxed text-brand-ink shadow-xl ${
             popoverAlign === "right" ? "right-0" : "left-0"
           }`}
         >
@@ -199,7 +199,7 @@ export function InstallPrompt({
                 Tap the Share button <ShareIcon /> in Safari&rsquo;s toolbar.
               </li>
               <li>
-                Choose <span className="font-semibold">Add to Home Screen</span>.
+                Choose <span className="font-semibold">Add to Home Screen</span>. Scroll through the actions or tap Edit Actions if needed.
               </li>
               <li>
                 Tap <span className="font-semibold">Add</span>. Onward opens from

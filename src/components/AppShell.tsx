@@ -77,7 +77,7 @@ export function AppShell({
   return (
     <SocietyProvider initialSocietyId={currentSocietyId}>
       <MoneyPopupProvider>
-      <div className="flex min-h-screen bg-brand-cream">
+      <div className="app-safe-area flex min-h-dvh bg-brand-cream">
         <Sidebar
           role={role}
           societies={societies}

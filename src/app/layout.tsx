@@ -41,6 +41,9 @@ export const metadata: Metadata = {
 // Colors the browser UI (Android address/status bar, installed-window
 // title bar) to match the app. Follows the OS scheme, like globals.css.
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#0f4f31" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },

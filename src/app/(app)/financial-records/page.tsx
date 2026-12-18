@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -18,7 +18,8 @@ import {
   type FinancialCategory,
   type PaymentMethod,
 } from "@/lib/api/financial-transactions";
-import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
+import { SocietyMemberPicker } from "@/components/member/SocietyMemberPicker";
+import type { Role } from "@/lib/roles";
 import { useSessionInfo } from "@/lib/use-session-info";
 import { useSociety } from "@/lib/society-context";
 import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
@@ -109,6 +110,7 @@ function DeveloperTransactionSection() {
   return (
     <TransactionForm key={societyId}
       societyId={societyId}
+      role="developer_superadmin"
       create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod) =>
         createFinancialTransactionForSociety(societyId, memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
       }
@@ -133,6 +135,7 @@ function AdminTransactionCard({ societyId }: { societyId: string }) {
   return (
     <TransactionForm key={societyId}
       societyId={societyId}
+      role="admin"
       create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod) =>
         createFinancialTransactionAsAdmin(memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
       }
@@ -145,10 +148,12 @@ function AdminTransactionCard({ societyId }: { societyId: string }) {
 
 function TransactionForm({
   societyId,
+  role,
   create,
   update,
 }: {
   societyId: string;
+  role: Role;
   create: (
     memberId: string,
     category: FinancialCategory,
@@ -168,8 +173,6 @@ function TransactionForm({
     correctionReason?: string
   ) => Promise<ApiEnvelope<UpdatedFinancialTransactionData>>;
 }) {
-  const [roster, setRoster] = useState<SocietyMemberSummary[]>([]);
-  const [rosterLoading, setRosterLoading] = useState(true);
   const [memberId, setMemberId] = useState("");
   const [category, setCategory] = useState<FinancialCategory>(FINANCIAL_CATEGORIES[0]);
   const [amount, setAmount] = useState("");
@@ -179,26 +182,6 @@ function TransactionForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedFinancialTransactionData | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    listSocietyMembers(societyId, 1, 100)
-      .then((response) => {
-        if (cancelled) return;
-        if (response.success && response.data) {
-          setRoster(response.data.items);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "The member list could not be loaded.");
-      })
-      .finally(() => {
-        if (!cancelled) setRosterLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [societyId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -240,7 +223,7 @@ function TransactionForm({
   }
 
   return (
-    <section className="max-w-lg rounded-2xl border border-brand-line bg-surface-card p-5">
+    <section className="w-full min-w-0 max-w-2xl rounded-2xl border border-brand-line bg-surface-card p-4 sm:p-6">
       <h2 className="font-heading text-lg font-bold text-heading">Record a transaction</h2>
 
       {created && (
@@ -248,25 +231,7 @@ function TransactionForm({
       )}
 
       <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-3">
-        <div>
-          <label htmlFor="transaction-member" className="mb-1 block text-sm font-semibold text-heading">
-            Member
-          </label>
-          <select
-            id="transaction-member"
-            value={memberId}
-            onChange={(e) => setMemberId(e.target.value)}
-            disabled={rosterLoading}
-            className="w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30"
-          >
-            <option value="">{rosterLoading ? "Loading members…" : "Select a member"}</option>
-            {roster.map((member) => (
-              <option key={member.userId} value={member.userId}>
-                {member.name || member.email || member.phoneNumber || "Member"}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SocietyMemberPicker role={role} societyId={societyId} value={memberId} onChange={setMemberId} disabled={submitting} />
 
         <div>
           <label htmlFor="transaction-category" className="mb-1 block text-sm font-semibold text-heading">
@@ -286,8 +251,8 @@ function TransactionForm({
           </select>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="flex-1">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
             <Input
               id="transaction-amount"
               label="Amount (₦ Naira)"
@@ -300,7 +265,7 @@ function TransactionForm({
             />
             <AmountInWords raw={amount} />
           </div>
-          <div className="flex-1">
+          <div className="min-w-0">
             <Input
               id="transaction-date"
               label="Transaction date"
@@ -311,11 +276,11 @@ function TransactionForm({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <div className="flex-1">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
             <Input id="transaction-reference" label="Reference number (optional)" value={referenceNumber} onChange={(e) => setReferenceNumber(e.target.value.toUpperCase())} maxLength={100} />
           </div>
-          <div className="flex-1">
+          <div className="min-w-0">
             <label htmlFor="transaction-payment-method" className="mb-1 block text-sm font-semibold text-heading">Payment method (optional)</label>
             <select id="transaction-payment-method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod | "")} className="w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30">
               <option value="">Not specified</option><option value="Cash">Cash</option><option value="Transfer">Transfer</option>
