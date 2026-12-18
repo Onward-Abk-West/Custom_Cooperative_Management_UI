@@ -38,7 +38,7 @@ export interface ListSocietyMembersData {
 export type MemberSortField = "name" | "membershipNumber" | "enrolmentDate";
 export type MemberSortDirection = "asc" | "desc";
 
-export function listSocietyMembers(societyId: string, pageNumber = 1, pageSize = 20, search?: string, sortBy?: MemberSortField, sortDirection?: MemberSortDirection) {
+export function listSocietyMembers(societyId: string, pageNumber = 1, pageSize = 20, search?: string, sortBy: MemberSortField = "membershipNumber", sortDirection: MemberSortDirection = "asc") {
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
   if (search?.trim()) params.set("search", search.trim());
   if (sortBy) params.set("sortBy", sortBy);
