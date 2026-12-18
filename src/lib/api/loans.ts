@@ -93,16 +93,26 @@ interface UploadedLoanForm { id: string; societyId: string; memberId: string; }
 interface CloudinaryUploadResult { public_id?: string; resource_type?: string; error?: { message?: string }; }
 
 async function uploadFile(authorization: CloudinaryAuthorization, file: File) {
-  if (file.size > authorization.maximumSizeBytes) throw new Error("The selected file exceeds the allowed size.");
+  if (file.size > authorization.maximumSizeBytes) throw new Error(`The selected file exceeds the ${Math.round(authorization.maximumSizeBytes / 1024 / 1024)} MB limit. Choose a smaller file.`);
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!authorization.allowedFormats.some((format) => format.toLowerCase() === extension))
+    throw new Error(`Unsupported file type. Choose a ${authorization.allowedFormats.join(", ").toUpperCase()} file.`);
   const form = new FormData();
   for (const [key, value] of Object.entries(authorization.parameters)) form.append(key, value);
   form.append("api_key", authorization.apiKey);
   form.append("signature", authorization.signature);
   form.append("file", file, file.name);
-  const response = await fetch(authorization.uploadUrl, { method: "POST", body: form });
-  const result = await response.json() as CloudinaryUploadResult;
+  let response: Response;
+  try { response = await fetch(authorization.uploadUrl, { method: "POST", body: form }); }
+  catch { throw new Error("The upload service could not be reached. Check your connection and try again."); }
+  const result = await response.json().catch(() => ({})) as CloudinaryUploadResult;
   if (!response.ok || result.public_id !== authorization.publicId || !result.resource_type) {
-    throw new Error(result.error?.message || "The signed loan document could not be uploaded.");
+    if (response.status === 401 || response.status === 403 || /signature|authentication|api.?key/i.test(result.error?.message ?? ""))
+      throw new Error("The upload service could not authorize this file. Please try again or contact your administrator if it continues.");
+    if (response.status === 413) throw new Error("The file is too large. Choose a smaller file and try again.");
+    if (/format|extension|invalid image/i.test(result.error?.message ?? ""))
+      throw new Error("The upload service could not read this file. Choose a valid PDF, JPG or PNG and try again.");
+    throw new Error("The signed loan document could not be uploaded. Check the file and try again. Contact your administrator if the problem continues.");
   }
   return { publicId: result.public_id, resourceType: result.resource_type };
 }
