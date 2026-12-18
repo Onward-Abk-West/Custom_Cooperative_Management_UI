@@ -2,7 +2,8 @@ import { apiGet, apiPost, type ApiEnvelope } from "@/lib/api-client";
 import type { Role } from "@/lib/roles";
 import { isSuperadmin } from "@/lib/roles";
 
-export type LoanStatus = "Approved" | "Disbursed" | "Paid";
+export type LoanStatus = "Pending" | "Approved" | "Disbursed" | "Paid";
+export type LoanType = "NormalLoan" | "CarLoan" | "BuildingLoan";
 export interface LoanItem {
   id: string;
   societyId: string;
@@ -10,6 +11,8 @@ export interface LoanItem {
   memberName: string;
   membershipNumber: string | null;
   principalAmount: number;
+  requestedAmount: number | null;
+  loanType: LoanType | null;
   totalRepaid: number;
   outstandingBalance: number;
   approvalDate: string;
@@ -48,13 +51,13 @@ export function listLoans(role: Role, societyId: string, query: LoanQuery) {
 
 export function createLoan(role: Role, societyId: string, request: {
   memberId: string; amount: number; approvalDate: string; tenorMonths: number | null;
-  loanFormId: string; remarks: string; idempotencyKey: string;
+  loanFormId: string; remarks: string; idempotencyKey: string; loanType: LoanType;
 }) {
   return apiPost<ApiEnvelope<LoanItem>>(loansPath(role, societyId), request);
 }
 
-export function disburseLoan(role: Role, societyId: string, loanId: string) {
-  return apiPost<ApiEnvelope<{ loan: LoanItem }>>(`${loansPath(role, societyId)}/${encodeURIComponent(loanId)}/disburse`);
+export function disburseLoan(role: Role, societyId: string, loanId: string, approvedAmount: number) {
+  return apiPost<ApiEnvelope<{ loan: LoanItem }>>(`${loansPath(role, societyId)}/${encodeURIComponent(loanId)}/disburse`, { approvedAmount });
 }
 
 export function recordLoanRepayment(role: Role, societyId: string, loanId: string, request: {

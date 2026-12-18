@@ -7,7 +7,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
 import { Money } from "@/components/money/MoneyPopup";
 import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
-import { canManageLoans, createLoan, disburseLoan, getLoanDocument, listLoans, recordLoanRepayment, uploadLoanForm, type LoanItem, type LoanStatus } from "@/lib/api/loans";
+import { canManageLoans, createLoan, disburseLoan, getLoanDocument, listLoans, recordLoanRepayment, uploadLoanForm, type LoanItem, type LoanStatus, type LoanType } from "@/lib/api/loans";
 import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { usePageSize } from "@/lib/use-page-size";
@@ -15,7 +15,8 @@ import type { Role } from "@/lib/roles";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 
 const PAGE_SIZE = 25;
-const STATUSES: Array<LoanStatus | ""> = ["", "Approved", "Disbursed", "Paid"];
+const STATUSES: Array<LoanStatus | ""> = ["", "Pending", "Approved", "Disbursed", "Paid"];
+const LOAN_TYPES: Record<LoanType, string> = { NormalLoan: "Normal Loan", CarLoan: "Car Loan", BuildingLoan: "Building Loan" };
 
 function today() { return new Date().toISOString().slice(0, 10); }
 function newIdempotencyKey() { return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
@@ -40,6 +41,8 @@ export default function LoansPage() {
   const [selected, setSelected] = useState<LoanItem | null>(null);
   const [repayLoan, setRepayLoan] = useState<LoanItem | null>(null);
   const [disbursingId, setDisbursingId] = useState<string | null>(null);
+  const [disburseTarget, setDisburseTarget] = useState<LoanItem | null>(null);
+  const [approvedAmount, setApprovedAmount] = useState("");
   const societyId = role === "developer_superadmin" || role === "onward_superadmin" ? selectedSociety : ownSocietyId;
 
   useEffect(() => {
@@ -102,25 +105,42 @@ export default function LoansPage() {
 
     {error && <p role="alert" className="rounded-xl bg-status-bad/10 p-3 text-sm text-status-bad">{error}</p>}
     {loading ? <div className="animate-pulse rounded-2xl bg-surface-card p-7 text-sm text-brand-ink/60">Loading loans…</div> : rows.length === 0 ? <div className="rounded-2xl border border-dashed border-brand-line p-8 text-center text-sm text-brand-ink/60">No loans match these filters.</div> :
-      <div className="overflow-x-auto rounded-2xl bg-surface-card p-2"><Table className="min-w-[900px]"><TableHead className="border-b border-brand-line/70 bg-transparent"><TableRow>{!isMember && <TableHeaderCell>Member</TableHeaderCell>}<TableHeaderCell>Approved</TableHeaderCell><TableHeaderCell>Tenor</TableHeaderCell><TableHeaderCell>Principal</TableHeaderCell><TableHeaderCell>Repaid</TableHeaderCell><TableHeaderCell>Outstanding</TableHeaderCell><TableHeaderCell>Status</TableHeaderCell><TableHeaderCell>{isMember ? "Details" : "Actions"}</TableHeaderCell></TableRow></TableHead><TableBody>{rows.map((loan) => <TableRow key={loan.id}>{!isMember && <TableCell><span className="font-medium">{loan.memberName}</span>{loan.membershipNumber && <span className="block text-xs text-brand-ink/50"><MembershipNumber value={loan.membershipNumber} /></span>}</TableCell>}<TableCell className="whitespace-nowrap">{loan.approvalDate}</TableCell><TableCell>{loan.tenorMonths ? `${loan.tenorMonths} months` : "—"}</TableCell><TableCell><Money value={loan.principalAmount} /></TableCell><TableCell><Money value={loan.totalRepaid} /></TableCell><TableCell className="font-semibold"><Money value={loan.outstandingBalance} /></TableCell><TableCell><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${loan.status === "Paid" ? "bg-status-good/15 text-status-good" : loan.status === "Disbursed" ? "bg-brand-green/15 text-brand-green-deep" : "bg-brand-gold/20 text-brand-gold-dark"}`}>{loan.status}</span></TableCell><TableCell><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setSelected(loan)} className="font-semibold text-brand-green-deep hover:underline">Details</button>{canManage && loan.status === "Approved" && <button type="button" disabled={disbursingId === loan.id} onClick={() => void handleDisburse(loan)} className="font-semibold text-brand-green-deep hover:underline disabled:opacity-50">{disbursingId === loan.id ? "Disbursing…" : "Disburse"}</button>}{canManage && loan.status === "Disbursed" && loan.outstandingBalance > 0 && <button type="button" onClick={() => setRepayLoan(loan)} className="font-semibold text-brand-green-deep hover:underline">Record repayment</button>}</div></TableCell></TableRow>)}</TableBody></Table></div>}
+      <div className="overflow-x-auto rounded-2xl bg-surface-card p-2"><Table className="min-w-[900px]"><TableHead className="border-b border-brand-line/70 bg-transparent"><TableRow>{!isMember && <TableHeaderCell>Member</TableHeaderCell>}<TableHeaderCell>Request date</TableHeaderCell><TableHeaderCell>Loan type</TableHeaderCell><TableHeaderCell>Requested</TableHeaderCell><TableHeaderCell>Tenor</TableHeaderCell><TableHeaderCell>Approved amount</TableHeaderCell><TableHeaderCell>Repaid</TableHeaderCell><TableHeaderCell>Outstanding</TableHeaderCell><TableHeaderCell>Status</TableHeaderCell><TableHeaderCell>{isMember ? "Details" : "Actions"}</TableHeaderCell></TableRow></TableHead><TableBody>{rows.map((loan) => <TableRow key={loan.id}>{!isMember && <TableCell><span className="font-medium">{loan.memberName}</span>{loan.membershipNumber && <span className="block text-xs text-brand-ink/50"><MembershipNumber value={loan.membershipNumber} /></span>}</TableCell>}<TableCell className="whitespace-nowrap">{loan.approvalDate}</TableCell><TableCell>{loan.loanType ? LOAN_TYPES[loan.loanType] : "—"}</TableCell><TableCell><Money value={loan.requestedAmount ?? loan.principalAmount} /></TableCell><TableCell>{loan.tenorMonths ? `${loan.tenorMonths} months` : "—"}</TableCell><TableCell>{loan.status === "Pending" ? "Pending" : <Money value={loan.principalAmount} />}</TableCell><TableCell><Money value={loan.totalRepaid} /></TableCell><TableCell className="font-semibold"><Money value={loan.outstandingBalance} /></TableCell><TableCell><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${loan.status === "Paid" ? "bg-status-good/15 text-status-good" : loan.status === "Disbursed" ? "bg-brand-green/15 text-brand-green-deep" : "bg-brand-gold/20 text-brand-gold-dark"}`}>{loan.status}</span></TableCell><TableCell><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setSelected(loan)} className="font-semibold text-brand-green-deep hover:underline">Details</button>{canManage && (loan.status === "Pending" || loan.status === "Approved") && <button type="button" disabled={disbursingId === loan.id} onClick={() => void handleDisburse(loan)} className="font-semibold text-brand-green-deep hover:underline disabled:opacity-50">{disbursingId === loan.id ? "Disbursing…" : "Disburse"}</button>}{canManage && loan.status === "Disbursed" && loan.outstandingBalance > 0 && <button type="button" onClick={() => setRepayLoan(loan)} className="font-semibold text-brand-green-deep hover:underline">Record repayment</button>}</div></TableCell></TableRow>)}</TableBody></Table></div>}
     {!loading && <Pagination pageNumber={pageNumber} pageSize={pageSize} totalCount={totalCount} totalPages={totalPages} onPageChange={setPageNumber} onPageSizeChange={(size) => { setPageSize(size); setPageNumber(1); }} />}
 
     {createOpen && canManage && <LoanEntryModal role={role} societyId={societyId} onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); refresh(); }} />}
+    {disburseTarget && <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="presentation" onClick={() => setDisburseTarget(null)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="disburse-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-surface-card p-6 shadow-2xl">
+        <h2 id="disburse-title" className="font-heading text-xl font-bold">Approve and disburse loan</h2>
+        <p className="mt-2 text-sm text-brand-ink/70">{disburseTarget.memberName} · {disburseTarget.loanType ? LOAN_TYPES[disburseTarget.loanType] : "Type unavailable"}</p>
+        <p className="mt-2 text-sm">Requested: ₦{(disburseTarget.requestedAmount ?? disburseTarget.principalAmount).toLocaleString()}</p>
+        <form className="mt-4 grid gap-4" onSubmit={async (e) => {
+          e.preventDefault();
+          const value = Number(approvedAmount);
+          if (!value || value <= 0 || value > (disburseTarget.requestedAmount ?? disburseTarget.principalAmount)) {
+            await showError("Invalid amount", "Enter a positive amount no greater than the requested amount."); return;
+          }
+          if (!await confirmAction("Confirm disbursement?", `Disburse ₦${value.toLocaleString()} to ${disburseTarget.memberName}?`, "Disburse")) return;
+          setDisbursingId(disburseTarget.id);
+          try {
+            const response = await disburseLoan(role, societyId, disburseTarget.id, value);
+            if (!response.success) throw new Error(response.message || "Disbursement failed.");
+            setDisburseTarget(null); refresh();
+            await showSuccess("Loan disbursed", "The approved amount is now recorded as the member's loan.");
+          } catch (err) { await showError("Loan not disbursed", err instanceof Error ? err.message : "Please try again."); }
+          finally { setDisbursingId(null); }
+        }}>
+          <label className="text-sm font-semibold">Approved amount<input required type="number" min="0.01" step="0.01" max={disburseTarget.requestedAmount ?? disburseTarget.principalAmount} value={approvedAmount} onChange={(e) => setApprovedAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2" /></label>
+          <div className="flex justify-end gap-2"><button type="button" disabled={!!disbursingId} onClick={() => setDisburseTarget(null)} className="rounded-full border border-brand-line px-4 py-2">Cancel</button><button disabled={!!disbursingId} className="rounded-full bg-brand-green px-4 py-2 font-semibold text-brand-cream disabled:opacity-60">{disbursingId ? "Processing…" : "Approve and disburse"}</button></div>
+        </form>
+      </section>
+    </div>}
     {repayLoan && <RepaymentModal loan={repayLoan} role={role} societyId={societyId} onClose={() => setRepayLoan(null)} onSaved={() => { setRepayLoan(null); refresh(); }} />}
     {selected && <LoanDetails loan={selected} role={role} societyId={societyId} onClose={() => setSelected(null)} />}
   </main>;
 
   async function handleDisburse(loan: LoanItem) {
-    if (!role || !societyId) return;
-    if (!await confirmAction("Disburse this loan?", `${loan.memberName} · ₦${loan.principalAmount.toLocaleString()}. The loan will become eligible for repayments.`, "Disburse loan")) return;
-    setDisbursingId(loan.id);
-    try {
-      const response = await disburseLoan(role, societyId, loan.id);
-      if (!response.success) throw new Error(response.message || "Loan disbursement failed.");
-      await showSuccess("Loan disbursed", `${loan.memberName}'s loan is now eligible for repayments.`);
-      refresh();
-    } catch (err) { await showError("Loan not disbursed", err instanceof Error ? err.message : "Please try again."); }
-    finally { setDisbursingId(null); }
+    setApprovedAmount(""); setDisburseTarget(loan);
   }
 }
 
@@ -130,6 +150,7 @@ function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; s
   const [memberId, setMemberId] = useState("");
   const [memberLoading, setMemberLoading] = useState(false);
   const [amount, setAmount] = useState("");
+  const [loanType, setLoanType] = useState<LoanType>("NormalLoan");
   const [approvalDate, setApprovalDate] = useState(today());
   const [tenor, setTenor] = useState("");
   const [remarks, setRemarks] = useState("");
@@ -159,7 +180,7 @@ function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; s
     if (!memberId || !amount || Number(amount) <= 0 || !approvalDate || !loanForm) {
       setError("Choose an active member, enter a valid amount and approval date, and attach the signed loan form."); return;
     }
-    if (!await confirmAction("Create this loan entry?", `Approve ₦${Number(amount).toLocaleString()} for ${selectedMember?.name ?? "the selected member"}? This does not disburse funds.`, "Create loan")) return;
+    if (!await confirmAction("Submit this loan request?", `Request ₦${Number(amount).toLocaleString()} for ${selectedMember?.name ?? "the selected member"}?`, "Submit request")) return;
     setSubmitting(true);
     try {
       if (!requestKey.current) requestKey.current = newIdempotencyKey();
@@ -168,11 +189,11 @@ function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; s
         uploadedFormId.current = uploaded.id;
       }
       const response = await createLoan(role, societyId, {
-        memberId, amount: Number(amount), approvalDate, tenorMonths: tenor ? Number(tenor) : null,
+        memberId, amount: Number(amount), loanType, approvalDate, tenorMonths: tenor ? Number(tenor) : null,
         loanFormId: uploadedFormId.current, remarks, idempotencyKey: requestKey.current,
       });
       if (!response.success || !response.data) throw new Error(response.message || "The loan could not be recorded.");
-      await showSuccess("Loan approved", `${selectedMember?.name ?? "Member"} · ₦${Number(amount).toLocaleString()}. Disburse it before recording repayments.`);
+      await showSuccess("Loan request submitted", `${selectedMember?.name ?? "Member"} · ₦${Number(amount).toLocaleString()} is pending approval and disbursement.`);
       onCreated();
     } catch (err) {
       const message = err instanceof Error ? err.message : "The loan could not be recorded.";
@@ -180,12 +201,13 @@ function LoanEntryModal({ role, societyId, onClose, onCreated }: { role: Role; s
     } finally { setSubmitting(false); }
   }
 
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3 sm:p-5" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-entry-heading" onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-surface-card p-5 shadow-2xl sm:p-7"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-entry-heading" className="font-heading text-xl font-bold text-heading">Loan Entry</h2><p className="mt-1 text-sm text-brand-ink/60">Approval creates the record only. Disburse it separately when funds are issued.</p></div><button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-2xl leading-none">×</button></div>
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3 sm:p-5" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-entry-heading" onClick={(event) => event.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-surface-card p-5 shadow-2xl sm:p-7"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-entry-heading" className="font-heading text-xl font-bold text-heading">Loan Entry</h2><p className="mt-1 text-sm text-brand-ink/60">Submit the signed form to create a pending request. Enter the approved amount when disbursing.</p></div><button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-2xl leading-none">×</button></div>
     <form onSubmit={submit} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
       <label className="text-sm font-semibold sm:col-span-2">Find active member<input value={memberSearch} onChange={(e) => { setMemberSearch(e.target.value); setMemberId(""); }} placeholder="Search by name, phone, or membership number" className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
       <label className="text-sm font-semibold sm:col-span-2">Member<select required value={memberId} onChange={(e) => setMemberId(e.target.value)} disabled={memberLoading} className="mt-1 w-full rounded-xl border border-brand-line bg-surface-card px-3 py-2.5 text-sm font-normal"><option value="">{memberLoading ? "Searching…" : "Select an active member"}</option>{members.map((member) => <option key={member.userId} value={member.userId}>{member.name || member.phoneNumber || member.email || "Member"}{member.phoneNumber ? ` · ${member.phoneNumber}` : ""}</option>)}</select></label>
-      <label className="text-sm font-semibold">Loan amount<input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
-      <label className="text-sm font-semibold">Approval date<input required type="date" max={today()} value={approvalDate} onChange={(e) => setApprovalDate(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
+      <label className="text-sm font-semibold">Loan type<select value={loanType} onChange={(e) => setLoanType(e.target.value as LoanType)} className="mt-1 w-full rounded-xl border border-brand-line bg-surface-card px-3 py-2.5 text-sm font-normal">{Object.entries(LOAN_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label className="text-sm font-semibold">Requested amount<input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
+      <label className="text-sm font-semibold">Request date<input required type="date" max={today()} value={approvalDate} onChange={(e) => setApprovalDate(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
       <label className="text-sm font-semibold">Tenor (months, optional)<input type="number" min="1" max="600" value={tenor} onChange={(e) => setTenor(e.target.value)} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2.5 text-sm font-normal" /></label>
       <div className="rounded-2xl border border-brand-line bg-brand-line/10 p-4">
         <p className="text-sm font-semibold text-heading">Signed loan form <span className="text-status-bad">*</span></p>
@@ -252,7 +274,7 @@ function LoanDetails({ loan, role, societyId, onClose }: { loan: LoanItem; role:
     } catch (err) { setDocumentError(err instanceof Error ? err.message : "The signed loan form is unavailable."); }
     finally { setDocumentLoading(false); }
   }
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-details-heading" onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface-card p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-details-heading" className="font-heading text-xl font-bold">Loan details</h2><p className="mt-1 text-sm text-brand-ink/60">{loan.memberName} · {loan.status}</p></div><button type="button" aria-label="Close" onClick={onClose} className="text-2xl">×</button></div><dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Principal", `₦${loan.principalAmount.toLocaleString()}`], ["Total repaid", `₦${loan.totalRepaid.toLocaleString()}`], ["Outstanding", `₦${loan.outstandingBalance.toLocaleString()}`], ["Approval date", loan.approvalDate], ["Tenor", loan.tenorMonths ? `${loan.tenorMonths} months` : "Not specified"], ["Disbursed", loan.disbursedAtUtc ? new Date(loan.disbursedAtUtc).toLocaleString() : "No"], ["Remarks", loan.remarks || "—"]].map(([label, value]) => <div key={label} className="rounded-xl bg-brand-line/10 p-3"><dt className="text-xs text-brand-ink/55">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}</dl>{role !== "member" && <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={documentLoading} onClick={() => void openDocument()} className="rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-cream disabled:opacity-60">{documentLoading ? "Preparing document…" : "View / download signed form"}</button>{documentError && <p role="alert" className="text-sm text-status-bad">{documentError}</p>}</div>}</section></div>;
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-3" role="presentation" onClick={onClose}><section role="dialog" aria-modal="true" aria-labelledby="loan-details-heading" onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface-card p-6 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 id="loan-details-heading" className="font-heading text-xl font-bold">Loan details</h2><p className="mt-1 text-sm text-brand-ink/60">{loan.memberName} · {loan.status}</p></div><button type="button" aria-label="Close" onClick={onClose} className="text-2xl">×</button></div><dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Loan type", loan.loanType ? LOAN_TYPES[loan.loanType] : "Not recorded"], ["Requested", loan.requestedAmount != null ? `₦${loan.requestedAmount.toLocaleString()}` : "Not recorded"], ["Approved amount", loan.status === "Pending" ? "Pending" : `₦${loan.principalAmount.toLocaleString()}`], ["Total repaid", `₦${loan.totalRepaid.toLocaleString()}`], ["Outstanding", `₦${loan.outstandingBalance.toLocaleString()}`], ["Request date", loan.approvalDate], ["Tenor", loan.tenorMonths ? `${loan.tenorMonths} months` : "Not specified"], ["Disbursed", loan.disbursedAtUtc ? new Date(loan.disbursedAtUtc).toLocaleString() : "No"], ["Remarks", loan.remarks || "—"]].map(([label, value]) => <div key={label} className="rounded-xl bg-brand-line/10 p-3"><dt className="text-xs text-brand-ink/55">{label}</dt><dd className="mt-1 break-words text-sm font-semibold">{value}</dd></div>)}</dl>{role !== "member" && <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={documentLoading} onClick={() => void openDocument()} className="rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-brand-cream disabled:opacity-60">{documentLoading ? "Preparing document…" : "View / download signed form"}</button>{documentError && <p role="alert" className="text-sm text-status-bad">{documentError}</p>}</div>}</section></div>;
 }
 
 
