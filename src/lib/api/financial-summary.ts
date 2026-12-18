@@ -18,6 +18,9 @@ export interface FinancialSummaryData {
   loansOutstanding?: number | null;
   activeLoanCount?: number | null;
   repaymentRate?: number | null;
+  loanBalanceCategories?: string[] | null;
+  activeBorrowerCount?: number;
+  activeLoansByCategory?: Record<string, number> | null;
 }
 
 export function getFinancialSummary(role: Role, societyId: string) {

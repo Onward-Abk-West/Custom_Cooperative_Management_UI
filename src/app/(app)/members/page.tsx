@@ -20,9 +20,13 @@ import {
   type CreatedMemberData,
 } from "@/lib/api/members";
 import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
-import { readSessionInfo } from "@/lib/session";
+import { useSessionInfo } from "@/lib/use-session-info";
+import { notifySocietyDirectoryChanged } from "@/lib/use-society-directory";
+import { MembershipNumber } from "@/components/member/MembershipNumber";
+import { enrolmentDate } from "@/lib/member-profile";
+import type { MemberSortField, MemberSortDirection } from "@/lib/api/society-members";
 import { useSociety } from "@/lib/society-context";
-import { isSuperadmin, type Role } from "@/lib/roles";
+import { isSuperadmin } from "@/lib/roles";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
 import { showError, showSuccess } from "@/lib/feedback";
@@ -48,17 +52,13 @@ const DEFAULT_PAGE_SIZE = 25;
  */
 export default function MembersPage() {
   const { societyId: switchedSocietyId } = useSociety();
-  const [role, setRole] = useState<Role | null>(null);
-  const [ownSocietyId, setOwnSocietyId] = useState<string>("");
+  const { session } = useSessionInfo();
+  const role = session?.role ?? null;
+  const ownSocietyId = session?.societyId ?? "";
   const [filterText, setFilterText] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
 
-  useEffect(() => {
-    const info = readSessionInfo();
-    setRole(info?.role ?? null);
-    setOwnSocietyId(info?.societyId ?? "");
-  }, []);
 
   if (!role) {
     return <p className="text-sm text-brand-ink/60">Loading…</p>;
@@ -88,14 +88,14 @@ export default function MembersPage() {
             : "Your society could not be determined from your session — try signing in again."}
         </div>
       ) : (
-        <MembersRoster societyId={societyId} filterText={filterText} refreshKey={refreshKey} />
+        <MembersRoster key={societyId} societyId={societyId} filterText={filterText} refreshKey={refreshKey} />
       )}
 
       {createOpen && <MemberCreationDialog title="Create member" onClose={() => setCreateOpen(false)}>
         {role === "supervisor"
-          ? <SupervisorCreateMemberCard onCreated={() => setRefreshKey((key) => key + 1)} onClose={() => setCreateOpen(false)} />
+          ? <SupervisorCreateMemberCard onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />
           : role === "developer_superadmin" && societyId
-            ? <DeveloperCreateMemberCard societyId={societyId} onCreated={() => setRefreshKey((key) => key + 1)} onClose={() => setCreateOpen(false)} />
+            ? <DeveloperCreateMemberCard societyId={societyId} onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />
             : null}
       </MemberCreationDialog>}
     </div>
@@ -132,8 +132,10 @@ function MembersRoster({
   filterText: string;
   refreshKey: number;
 }) {
-  const [pageNumber, setPageNumber] = useState(1);
+  const [pageSelection, setPageSelection] = useState({ query: "", page: 1 });
   const [pageSize, setPageSize] = usePageSize(DEFAULT_PAGE_SIZE);
+  const [sortBy, setSortBy] = useState<MemberSortField>("membershipNumber");
+  const [sortDirection, setSortDirection] = useState<MemberSortDirection>("asc");
   const [items, setItems] = useState<SocietyMemberSummary[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -142,18 +144,17 @@ function MembersRoster({
 
   const search = filterText.trim();
 
-  // Jumping to a different society (via the sidebar switcher) always
-  // restarts at page 1 — a stale page number from the previous society
-  // would otherwise request an out-of-range page on the new one.
-  useEffect(() => {
-    setPageNumber(1);
-  }, [societyId, search, pageSize]);
+  const queryKey = JSON.stringify([societyId, search, pageSize, sortBy, sortDirection]);
+  const pageNumber = pageSelection.query === queryKey ? pageSelection.page : 1;
+  function setPageNumber(page: number) { setPageSelection({ query: queryKey, page }); }
 
   useEffect(() => {
     let cancelled = false;
+    // Track the lifecycle of the external roster request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
-    listSocietyMembers(societyId, pageNumber, pageSize, search)
+    listSocietyMembers(societyId, pageNumber, pageSize, search, sortBy, sortDirection)
       .then((response) => {
         if (cancelled) return;
         if (!response.success || !response.data) {
@@ -178,10 +179,15 @@ function MembersRoster({
     return () => {
       cancelled = true;
     };
-  }, [societyId, pageNumber, pageSize, search, refreshKey]);
+  }, [societyId, pageNumber, pageSize, search, refreshKey, sortBy, sortDirection]);
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-brand-line bg-surface-card p-4">
+        <label className="text-sm font-semibold text-heading">Order members by<select aria-label="Order members by" value={sortBy} onChange={(event) => { setSortBy(event.target.value as MemberSortField); setPageNumber(1); }} className="mt-1 block rounded-full border border-brand-line bg-brand-cream px-4 py-2 text-sm"><option value="name">Name (alphabetical)</option><option value="membershipNumber">Membership number</option><option value="enrolmentDate">Enrolment date</option></select></label>
+        <label className="text-sm font-semibold text-heading">Direction<select aria-label="Direction" value={sortDirection} onChange={(event) => { setSortDirection(event.target.value as MemberSortDirection); setPageNumber(1); }} className="mt-1 block rounded-full border border-brand-line bg-brand-cream px-4 py-2 text-sm"><option value="asc">{sortBy === "name" ? "A to Z" : sortBy === "enrolmentDate" ? "Oldest first" : "Lowest first"}</option><option value="desc">{sortBy === "name" ? "Z to A" : sortBy === "enrolmentDate" ? "Newest first" : "Highest first"}</option></select></label>
+        <p className="text-xs text-brand-ink/60">Applies to all matching members. Missing values appear last.</p>
+      </div>
       {error && (
         <p role="alert" className="text-sm font-semibold text-status-bad">
           {error}
@@ -201,7 +207,8 @@ function MembersRoster({
           <TableHead>
             <TableRow>
               <TableHeaderCell>Name</TableHeaderCell>
-              <TableHeaderCell>Member number</TableHeaderCell>
+              <TableHeaderCell>Membership no.</TableHeaderCell>
+              <TableHeaderCell>Enrolment date</TableHeaderCell>
               <TableHeaderCell>Email</TableHeaderCell>
               <TableHeaderCell>Phone</TableHeaderCell>
               <TableHeaderCell>Roles</TableHeaderCell>
@@ -218,7 +225,8 @@ function MembersRoster({
                     {member.name || "—"}
                   </div>
                 </TableCell>
-                <TableCell>{member.membershipNumber || "—"}</TableCell>
+                <TableCell><MembershipNumber value={member.membershipNumber} /></TableCell>
+                <TableCell>{enrolmentDate(member.joiningMonth, member.joiningYear)}</TableCell>
                 <TableCell>{member.email || "—"}</TableCell>
                 <TableCell>{member.phoneNumber || "—"}</TableCell>
                 <TableCell>{member.roles.join(", ") || "—"}</TableCell>
