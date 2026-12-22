@@ -108,7 +108,7 @@ export default function LoginPage() {
   return (
     <AuthCard
       panelTitle="Welcome Back!"
-      panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+      panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
     >
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
         Welcome

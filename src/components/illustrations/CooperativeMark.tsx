@@ -10,7 +10,7 @@ export function CooperativeMark({ className }: { className?: string }) {
       viewBox="0 0 96 96"
       className={className}
       role="img"
-      aria-label="Onward Abeokuta-West cooperative mark"
+      aria-label="Onward Abeokuta West Union cooperative mark"
     >
       <circle cx="48" cy="48" r="46" className="fill-[var(--brand-cream)]" />
       <circle

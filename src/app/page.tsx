@@ -53,7 +53,7 @@ export default function SplashPage() {
 
         <div>
           <h1 className="font-heading text-2xl font-bold text-brand-cream sm:text-3xl">
-            Onward Abeokuta-West
+            Onward Abeokuta West Union
           </h1>
           <p className="mt-1 text-sm tracking-wide text-brand-cream/80">
             Cooperative Management System

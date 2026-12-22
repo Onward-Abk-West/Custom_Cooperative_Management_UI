@@ -349,7 +349,7 @@ export default function LoginPage() {
     return (
       <AuthCard
         panelTitle="Almost there"
-        panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+        panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
       >
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
           PIN reset
@@ -381,7 +381,7 @@ export default function LoginPage() {
     return (
       <AuthCard
         panelTitle="All set!"
-        panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+        panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
       >
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
           PIN reset
@@ -403,7 +403,7 @@ export default function LoginPage() {
     return (
       <AuthCard
         panelTitle="Nearly there!"
-        panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+        panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
       >
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
           Step 3 of 3
@@ -430,7 +430,7 @@ export default function LoginPage() {
     return (
       <AuthCard
         panelTitle="Almost done!"
-        panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+        panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
       >
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
           {isFirstTime ? "Step 2 of 3" : "Step 2 of 2"}
@@ -499,7 +499,7 @@ export default function LoginPage() {
     return (
       <AuthCard
         panelTitle="Welcome!"
-        panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+        panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
       >
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
           {isFirstTime ? "Step 1 of 3" : "Step 1 of 2"}
@@ -549,7 +549,7 @@ export default function LoginPage() {
     return (
       <AuthCard
         panelTitle="Welcome back!"
-        panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+        panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
       >
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
           Welcome
@@ -600,7 +600,7 @@ export default function LoginPage() {
   return (
     <AuthCard
       panelTitle="Welcome!"
-      panelSubtitle="Onward Abeokuta-West Cooperative Management System"
+      panelSubtitle="Onward Abeokuta West Union Cooperative Management System"
     >
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-gold-dark">
         Welcome

@@ -99,7 +99,7 @@ export function AppShell({
                 <MenuIcon className="h-5 w-5" />
               </button>
               <span className="font-heading truncate text-sm font-bold text-brand-green">
-                Onward Abeokuta-West
+                Onward Abeokuta West Union
               </span>
               <InstallPrompt className="ml-auto shrink-0" popoverAlign="right" />
             </header>

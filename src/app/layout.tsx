@@ -27,10 +27,10 @@ const headingFont = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Onward Abeokuta-West Cooperative Management",
+  title: "Onward Abeokuta West Union Cooperative Management",
   description:
-    "Cooperative record management for Onward Abeokuta-West and its societies",
-  applicationName: "Onward Abeokuta-West",
+    "Cooperative record management for Onward Abeokuta West Union and its societies",
+  applicationName: "Onward Abeokuta West Union",
   // The manifest itself comes from src/app/manifest.ts (linked
   // automatically). These cover the install/standalone chrome that the
   // manifest alone doesn't: the iOS home-screen icon and title.

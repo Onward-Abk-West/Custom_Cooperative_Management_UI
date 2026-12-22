@@ -1,5 +1,5 @@
 /*
- * Onward Abeokuta-West service worker.
+ * Onward Abeokuta West Union service worker.
  *
  * Deliberately minimal. This app shows live, per-user financial records
  * behind a session cookie, so the worker NEVER caches pages, API

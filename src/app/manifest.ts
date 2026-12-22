@@ -14,10 +14,10 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Onward Abeokuta-West Cooperative Management",
+    name: "Onward Abeokuta West Union Cooperative Management",
     short_name: "Onward",
     description:
-      "Cooperative record management for Onward Abeokuta-West and its societies",
+      "Cooperative record management for Onward Abeokuta West Union and its societies",
     start_url: "/",
     scope: "/",
     display: "standalone",

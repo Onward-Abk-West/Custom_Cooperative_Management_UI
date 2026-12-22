@@ -254,7 +254,7 @@ export function Sidebar({
           </div>
           {!collapsed && (
             <span className="font-heading truncate text-sm font-bold text-brand-green">
-              Onward Abeokuta-West
+              Onward Abeokuta West Union
             </span>
           )}
           <button
