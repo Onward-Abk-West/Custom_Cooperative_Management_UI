@@ -33,14 +33,10 @@
   --brand-line: #e3ded1;
 
   /* Opaque card/header surfaces — dashboard stat cards, chart cards,
-     the filters bar, tables, the app-shell header. In light mode a
-     translucent white-over-cream reads as a soft raised card; that
-     same rgba(255,255,255,N) literal is illegible in dark mode (it
-     blends into the near-black background instead of lifting off
-     it), so dark mode swaps in a solid, visibly-lighter-than-background
-     indigo instead of just thinning the same white overlay — see the
-     dark block below. */
-  --surface-card: rgba(255, 255, 255, 0.6);
+     filters, tables, dialogs, and popovers. These must be solid in the
+     light theme: translucent cards make modal content visually merge
+     with the page behind them, especially on mobile/PWA screens. */
+  --surface-card: #fffdf8;
   --surface-header: rgba(255, 255, 255, 0.7);
 
   /* Glass surfaces — used over the CooperativeScene illustration (the
