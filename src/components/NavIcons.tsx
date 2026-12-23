@@ -165,6 +165,7 @@ export const NAV_ICONS: Record<string, (props: IconProps) => React.JSX.Element> 
   "/profile-corrections": MembersIcon,
   "/societies": SocietiesIcon,
   "/assign-roles": AssignRolesIcon,
+  "/assign-permissions": AssignRolesIcon,
   "/import": ImportIcon,
   "/monthly-import": ImportListIcon,
   "/monthly-import/schedule": ScheduleIcon,

@@ -119,6 +119,11 @@ export const NAV_ITEMS: NavItem[] = [
     // President and Admin can never be held by the same person at once.
     roles: ["supervisor", "developer_superadmin", "onward_superadmin"],
   },
+  {
+    label: "Assign Permissions",
+    href: "/assign-permissions",
+    roles: ["supervisor", "developer_superadmin", "onward_superadmin"],
+  },
   // No standalone "Societies" nav item — the sidebar's society switcher
   // (Sidebar.tsx, superadmin roles only) now owns switching societies,
   // with "Manage" (→ /societies/[id], the Supervisor/President
