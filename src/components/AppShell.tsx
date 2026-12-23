@@ -98,7 +98,7 @@ export function AppShell({
               >
                 <MenuIcon className="h-5 w-5" />
               </button>
-              <span className="font-heading truncate text-sm font-bold text-brand-green">
+              <span className="min-w-0 flex-1 font-heading text-[11px] font-bold leading-tight text-brand-green">
                 Onward Abeokuta West Union
               </span>
               <InstallPrompt className="ml-auto shrink-0" popoverAlign="right" />

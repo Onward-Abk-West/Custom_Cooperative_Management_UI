@@ -253,7 +253,7 @@ export function Sidebar({
             <CooperativeMark className="h-6 w-6" />
           </div>
           {!collapsed && (
-            <span className="font-heading truncate text-sm font-bold text-brand-green">
+            <span className="min-w-0 flex-1 font-heading text-[11px] font-bold leading-tight text-brand-green">
               Onward Abeokuta West Union
             </span>
           )}
