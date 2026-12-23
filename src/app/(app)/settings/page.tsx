@@ -21,7 +21,9 @@ import { getMyProfile } from "@/lib/api/members";
 import { removeProfilePicture } from "@/lib/api/profile-picture";
 import { ProfilePhotoPicker } from "@/components/member/ProfilePhotoPicker";
 import { logout, readSessionInfo } from "@/lib/session";
-import { useMemberOnly } from "@/lib/use-member-only";
+import { LoanBalanceConfiguration } from "@/components/dashboard/LoanBalanceConfiguration";
+import { useSociety } from "@/lib/society-context";
+import { isSuperadmin, type Role } from "@/lib/roles";
 
 /** One tappable / informational row inside a settings card. */
 function SettingsRow({
@@ -60,7 +62,9 @@ function SettingsRow({
 }
 
 export default function SettingsPage() {
-  useMemberOnly();
+  const session = readSessionInfo();
+  const role = session?.role ?? null;
+  const { societyId } = useSociety();
   const [name, setName] = useState<string | null>(null);
   const [contact, setContact] = useState<string | null>(null);
   const [pictureUrl, setPictureUrl] = useState<string | null>(null);
@@ -110,6 +114,8 @@ export default function SettingsPage() {
     setLoggingOut(true);
     await logout();
   }
+
+  if (role && role !== "member") return <StaffSettings role={role} societyId={isSuperadmin(role) ? societyId : session?.societyId ?? ""} />;
 
   return (
     <div className="mx-auto grid w-full max-w-5xl items-start gap-4 md:grid-cols-2">
@@ -223,6 +229,30 @@ export default function SettingsPage() {
         <LogoutIcon className="h-5 w-5" />
         {loggingOut ? "Logging out…" : "Log out"}
       </button>
+    </div>
+  );
+}
+
+function StaffSettings({ role, societyId }: { role: Role; societyId: string }) {
+  const canConfigure = role === "supervisor" || isSuperadmin(role);
+  return (
+    <div className="mx-auto grid w-full max-w-5xl items-start gap-4">
+      <MemberPageHeader title="Settings" subtitle="Society configuration and access" />
+      {canConfigure ? (
+        <MemberCard icon={<ShieldIcon className="h-6 w-6" />} title="Financial categories" subtitle="Configure which loan categories are used for this society’s loan balances">
+          {societyId ? (
+            <div className="border-t border-brand-line/70 pt-4">
+              <p className="mb-3 text-sm text-brand-ink/70">{role === "supervisor" ? "You can configure only your assigned society." : "Choose a society from the sidebar before configuring its categories."}</p>
+              <LoanBalanceConfiguration societyId={societyId} role={role} onSaved={() => undefined} />
+            </div>
+          ) : (
+            <p className="border-t border-brand-line/70 pt-4 text-sm text-brand-ink/60">Select a society from the sidebar to continue.</p>
+          )}
+        </MemberCard>
+      ) : null}
+      <MemberCard icon={<ShieldIcon className="h-6 w-6" />} title="Access scope">
+        <p className="border-t border-brand-line/70 pt-3 text-sm text-brand-ink/70">Your access is limited to the society assigned to your account. Members can only view their own information.</p>
+      </MemberCard>
     </div>
   );
 }

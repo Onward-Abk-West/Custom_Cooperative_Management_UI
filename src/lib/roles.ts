@@ -67,7 +67,7 @@ export const NAV_ITEMS: NavItem[] = [
   // (components/member/MemberTabBar.tsx): Home is "Dashboard" above,
   // then Profile and Settings.
   { label: "Profile", href: "/records", roles: ["member"] },
-  { label: "Settings", href: "/settings", roles: ["member"] },
+  { label: "Settings", href: "/settings", roles: ["member", "supervisor", "developer_superadmin", "onward_superadmin"] },
   {
     label: "Financial Records",
     href: "/financial-records",

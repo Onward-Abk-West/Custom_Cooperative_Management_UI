@@ -25,6 +25,12 @@ import { useSociety } from "@/lib/society-context";
 import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 import { listLoans, recordLoanRepayment, type LoanItem } from "@/lib/api/loans";
+import { getFinancialSummary } from "@/lib/api/financial-summary";
+
+const SAVINGS_CATEGORIES: FinancialCategory[] = ["Shares", "Savings", "Car Loan Savings", "B. Loan Savings", "Okada Loan Savings", "Special Savings", "Land Savings"];
+const OTHER_CATEGORIES: FinancialCategory[] = ["Kasolayo", "Household"];
+const DEFAULT_LOAN_CATEGORIES: FinancialCategory[] = ["Normal Loan", "Car Loan", "Building Loan"];
+type RecordGroup = "savings" | "loans" | "other";
 
 /** Record member transactions and correct the most recently created entry. */
 export default function FinancialRecordsPage() {
@@ -194,7 +200,9 @@ function TransactionForm({
   ) => Promise<ApiEnvelope<UpdatedFinancialTransactionData>>;
 }) {
   const [memberId, setMemberId] = useState("");
-  const [category, setCategory] = useState<FinancialCategory>(FINANCIAL_CATEGORIES[0]);
+  const [recordGroup, setRecordGroup] = useState<RecordGroup>("savings");
+  const [category, setCategory] = useState<FinancialCategory>(SAVINGS_CATEGORIES[0]);
+  const [configuredLoanCategories, setConfiguredLoanCategories] = useState<FinancialCategory[]>(DEFAULT_LOAN_CATEGORIES);
   const [amount, setAmount] = useState("");
   const [transactionDate, setTransactionDate] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -205,6 +213,24 @@ function TransactionForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedFinancialTransactionData | null>(null);
+
+  const groupCategories: Record<RecordGroup, FinancialCategory[]> = {
+    savings: SAVINGS_CATEGORIES,
+    loans: [...configuredLoanCategories, "Loan Repayment"],
+    other: OTHER_CATEGORIES,
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    getFinancialSummary(role, societyId).then((response) => {
+      if (cancelled || !response.success || !response.data?.loanBalanceCategories?.length) return;
+      const configured = response.data.loanBalanceCategories.filter((value): value is FinancialCategory =>
+        DEFAULT_LOAN_CATEGORIES.includes(value as FinancialCategory) || ["Okada Loan", "Education Loan", "Furniture Loan"].includes(value)
+      );
+      if (configured.length) setConfiguredLoanCategories(configured);
+    }).catch(() => { /* Keep safe defaults if the summary is unavailable. */ });
+    return () => { cancelled = true; };
+  }, [role, societyId]);
 
   useEffect(() => {
     setLoanId("");
@@ -277,16 +303,18 @@ function TransactionForm({
         <SocietyMemberPicker role={role} societyId={societyId} value={memberId} onChange={setMemberId} disabled={submitting} />
 
         <div>
-          <label htmlFor="transaction-category" className="mb-1 block text-sm font-semibold text-heading">
-            Category
-          </label>
+          <label htmlFor="transaction-group" className="mb-1 block text-sm font-semibold text-heading">Record type</label>
+          <select id="transaction-group" value={recordGroup} onChange={(e) => { const next = e.target.value as RecordGroup; setRecordGroup(next); setCategory(groupCategories[next][0]); }} className="mb-3 w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30">
+            <option value="savings">Savings</option><option value="loans">Loans</option><option value="other">Other</option>
+          </select>
+          <label htmlFor="transaction-category" className="mb-1 block text-sm font-semibold text-heading">{recordGroup === "savings" ? "Savings category" : recordGroup === "loans" ? "Loan category" : "Other category"}</label>
           <select
             id="transaction-category"
             value={category}
             onChange={(e) => setCategory(e.target.value as FinancialCategory)}
             className="w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30"
           >
-            {FINANCIAL_CATEGORIES.map((value) => (
+            {groupCategories[recordGroup].map((value) => (
               <option key={value} value={value}>
                 {value}
               </option>
