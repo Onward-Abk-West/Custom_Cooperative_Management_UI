@@ -9,24 +9,24 @@ export interface SocietyPermissionDefinition {
 
 export interface SocietyPermissionAssignmentData {
   societyId: string;
-  userId: string;
+  roleName: string;
   availablePermissions: SocietyPermissionDefinition[];
   assignedPermissionKeys: string[];
 }
 
-const path = (societyId: string, userId: string) =>
-  `/api/v1/societies/${societyId}/permissions/${userId}`;
+const path = (societyId: string, roleName: string) =>
+  `/api/v1/societies/${societyId}/role-permissions/${encodeURIComponent(roleName)}`;
 
-export function getSocietyPermissionAssignment(societyId: string, userId: string) {
-  return apiGet<ApiEnvelope<SocietyPermissionAssignmentData>>(path(societyId, userId));
+export function getSocietyRolePermissionAssignment(societyId: string, roleName: string) {
+  return apiGet<ApiEnvelope<SocietyPermissionAssignmentData>>(path(societyId, roleName));
 }
 
-export function replaceSocietyPermissionAssignment(
+export function replaceSocietyRolePermissionAssignment(
   societyId: string,
-  userId: string,
+  roleName: string,
   permissionKeys: string[]
 ) {
-  return apiPut<ApiEnvelope<SocietyPermissionAssignmentData>>(path(societyId, userId), {
+  return apiPut<ApiEnvelope<SocietyPermissionAssignmentData>>(path(societyId, roleName), {
     permissionKeys,
   });
 }

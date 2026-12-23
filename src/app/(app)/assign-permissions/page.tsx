@@ -1,21 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api-client";
-import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
-import {
-  getSocietyPermissionAssignment,
-  replaceSocietyPermissionAssignment,
-  type SocietyPermissionAssignmentData,
-} from "@/lib/api/permissions";
+import { getSocietyRolePermissionAssignment, replaceSocietyRolePermissionAssignment, type SocietyPermissionAssignmentData } from "@/lib/api/permissions";
 import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { Button } from "@/components/ui/Button";
 
-function memberLabel(member: SocietyMemberSummary) {
-  return member.name || member.email || member.phoneNumber || "Member";
-}
+const ASSIGNABLE_ROLES = ["Supervisor", "President", "Admin"] as const;
 
 export default function AssignPermissionsPage() {
   const { societyId: switchedSocietyId } = useSociety();
@@ -34,138 +27,66 @@ export default function AssignPermissionsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-bold text-heading">Assign Permissions</h1>
+        <h1 className="font-heading text-2xl font-bold text-heading">Assign Role Permissions</h1>
         <p className="mt-1 max-w-3xl text-sm text-brand-ink/60">
-          Give a society Supervisor, President or Admin the extra capabilities they need. The
-          assignment is limited to the selected society. Superadmin-only permissions are shown for
-          visibility but can never be delegated.
+          Configure what each role can do in this society. These settings belong to the society,
+          so the same role can have different permissions in another society.
         </p>
       </div>
       {!societyId ? (
-        <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
-          Choose a society from the sidebar switcher to manage its permissions.
-        </div>
-      ) : (
-        <PermissionAssignmentPanel societyId={societyId} />
-      )}
+        <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">Choose a society from the sidebar switcher to manage its role permissions.</div>
+      ) : <RolePermissionPanel societyId={societyId} />}
     </div>
   );
 }
 
-function PermissionAssignmentPanel({ societyId }: { societyId: string }) {
-  const [members, setMembers] = useState<SocietyMemberSummary[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState("");
+function RolePermissionPanel({ societyId }: { societyId: string }) {
+  const [selectedRole, setSelectedRole] = useState<string>(ASSIGNABLE_ROLES[0]);
   const [assignment, setAssignment] = useState<SocietyPermissionAssignmentData | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [loadingAssignment, setLoadingAssignment] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    listSocietyMembers(societyId, 1, 100, search.trim())
-      .then((response) => {
-        if (!cancelled) {
-          if (!response.success || !response.data) setError(response.message || "Members could not be loaded.");
-          else setMembers(response.data.items);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not reach the server.");
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [societyId, search]);
-
-  useEffect(() => {
-    if (!selectedUserId) { setAssignment(null); setSelectedKeys([]); return; }
-    let cancelled = false;
-    setLoadingAssignment(true);
-    setError(null);
-    getSocietyPermissionAssignment(societyId, selectedUserId)
+    setLoading(true); setError(null); setNotice(null);
+    getSocietyRolePermissionAssignment(societyId, selectedRole)
       .then((response) => {
         if (cancelled) return;
-        if (!response.success || !response.data) setError(response.message || "Permissions could not be loaded.");
-        else {
-          setAssignment(response.data);
-          setSelectedKeys(response.data.assignedPermissionKeys);
-        }
+        if (!response.success || !response.data) setError(response.message || "Role permissions could not be loaded.");
+        else { setAssignment(response.data); setSelectedKeys(response.data.assignedPermissionKeys); }
       })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not reach the server.");
-      })
-      .finally(() => { if (!cancelled) setLoadingAssignment(false); });
+      .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not reach the server."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [societyId, selectedUserId]);
-
-  const selectedMember = useMemo(
-    () => members.find((member) => member.userId === selectedUserId),
-    [members, selectedUserId]
-  );
-  const canAssign = !!selectedMember?.roles.some((item) => ["Supervisor", "President", "Admin"].includes(item));
+  }, [societyId, selectedRole]);
 
   function toggle(key: string, checked: boolean) {
     setSelectedKeys((current) => checked ? [...current, key] : current.filter((item) => item !== key));
   }
 
   async function save() {
-    if (!selectedUserId || !canAssign) return;
     setSaving(true); setError(null); setNotice(null);
     try {
-      const response = await replaceSocietyPermissionAssignment(societyId, selectedUserId, selectedKeys);
-      if (!response.success || !response.data) { setError(response.message || "Permissions could not be saved."); return; }
-      setAssignment(response.data);
-      setSelectedKeys(response.data.assignedPermissionKeys);
-      setNotice("Permissions saved for this society.");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not reach the server.");
-    } finally { setSaving(false); }
+      const response = await replaceSocietyRolePermissionAssignment(societyId, selectedRole, selectedKeys);
+      if (!response.success || !response.data) { setError(response.message || "Role permissions could not be saved."); return; }
+      setAssignment(response.data); setSelectedKeys(response.data.assignedPermissionKeys); setNotice(`${selectedRole} permissions saved for this society.`);
+    } catch (err) { setError(err instanceof ApiError ? err.message : "Could not reach the server."); }
+    finally { setSaving(false); }
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(260px,340px)_1fr]">
-      <section className="rounded-2xl border border-brand-line bg-surface-card p-4">
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-brand-ink">
-          Find a society officer
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or member number"
-            className="rounded-xl border border-brand-line bg-surface-card px-3 py-2 text-brand-ink outline-none focus:border-brand-gold" />
-        </label>
-        <div className="mt-4 flex max-h-[32rem] flex-col gap-2 overflow-y-auto">
-          {loading ? <p className="p-3 text-sm text-brand-ink/60">Loading members…</p> : members.length === 0 ?
-            <p className="p-3 text-sm text-brand-ink/60">No members found.</p> : members.map((member) => {
-              const eligible = member.roles.some((item) => ["Supervisor", "President", "Admin"].includes(item));
-              return <button key={member.userId} type="button" disabled={!eligible} onClick={() => { setSelectedUserId(member.userId); setNotice(null); }}
-                className={`rounded-xl border p-3 text-left transition ${selectedUserId === member.userId ? "border-brand-gold bg-brand-cream/30" : "border-brand-line"} ${eligible ? "hover:border-brand-gold" : "cursor-not-allowed opacity-50"}`}>
-                <span className="block font-medium">{memberLabel(member)}</span>
-                <span className="mt-1 block text-xs text-brand-ink/60">{member.membershipNumber || "No member number"} · {member.roles.join(", ") || "Member"}</span>
-              </button>;
-            })}
-        </div>
-      </section>
-      <section className="rounded-2xl border border-brand-line bg-surface-card p-5">
-        {!selectedUserId ? <p className="text-sm text-brand-ink/60">Select a society officer to view and assign permissions.</p> : loadingAssignment ?
-          <p className="text-sm text-brand-ink/60">Loading permissions…</p> : assignment ? <>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h2 className="font-heading text-xl font-semibold text-heading">{memberLabel(selectedMember!)}</h2><p className="text-sm text-brand-ink/60">{selectedMember?.roles.join(", ")}</p></div>
-              <Button type="button" disabled={saving || !canAssign} onClick={save}>{saving ? "Saving…" : "Save permissions"}</Button>
-            </div>
-            {error && <p role="alert" className="mt-3 text-sm font-semibold text-status-bad">{error}</p>}
-            {notice && <p className="mt-3 text-sm text-brand-green">{notice}</p>}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {assignment.availablePermissions.map((permission) => {
-                const checked = selectedKeys.includes(permission.key);
-                return <label key={permission.key} className={`rounded-xl border border-brand-line p-3 ${permission.superadminOnly ? "opacity-60" : ""}`}>
-                  <span className="flex items-start gap-3"><input type="checkbox" checked={permission.superadminOnly ? false : checked} disabled={permission.superadminOnly || saving} onChange={(event) => toggle(permission.key, event.target.checked)} className="mt-1 accent-brand-green" />
-                    <span><span className="block font-medium">{permission.label}{permission.superadminOnly && <span className="ml-2 rounded-full bg-brand-line/30 px-2 py-0.5 text-[10px] uppercase">Superadmin only</span>}</span><span className="mt-1 block text-xs text-brand-ink/60">{permission.description}</span></span></span>
-                </label>;
-              })}
-            </div>
-          </> : null}
-      </section>
-    </div>
+    <section className="rounded-2xl border border-brand-line bg-surface-card p-5">
+      <div className="flex flex-wrap gap-2 border-b border-brand-line pb-4">
+        {ASSIGNABLE_ROLES.map((role) => <button key={role} type="button" onClick={() => setSelectedRole(role)} className={`rounded-full px-4 py-2 text-sm font-semibold ${selectedRole === role ? "bg-brand-green text-white" : "border border-brand-line text-brand-ink/70 hover:border-brand-green"}`}>{role}</button>)}
+      </div>
+      {loading ? <p className="mt-5 text-sm text-brand-ink/60">Loading {selectedRole} permissions…</p> : assignment ? <>
+        <div className="mt-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-heading text-xl font-semibold text-heading">{selectedRole} permissions</h2><p className="text-sm text-brand-ink/60">These permissions apply to every person holding this role in the selected society.</p></div><Button type="button" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save permissions"}</Button></div>
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-status-bad">{error}</p>}{notice && <p className="mt-3 text-sm text-brand-green">{notice}</p>}
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">{assignment.availablePermissions.map((permission) => { const checked = selectedKeys.includes(permission.key); return <label key={permission.key} className={`rounded-xl border border-brand-line p-3 ${permission.superadminOnly ? "opacity-60" : ""}`}><span className="flex items-start gap-3"><input type="checkbox" checked={permission.superadminOnly ? false : checked} disabled={permission.superadminOnly || saving} onChange={(event) => toggle(permission.key, event.target.checked)} className="mt-1 accent-brand-green" /><span><span className="block font-medium">{permission.label}{permission.superadminOnly && <span className="ml-2 rounded-full bg-brand-line/30 px-2 py-0.5 text-[10px] uppercase">Superadmin only</span>}</span><span className="mt-1 block text-xs text-brand-ink/60">{permission.description}</span></span></span></label>; })}</div>
+      </> : null}
+    </section>
   );
 }
