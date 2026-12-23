@@ -92,16 +92,17 @@ export function AppShell({
 
         <div className="flex min-w-0 flex-1 flex-col">
           {!isMember && (
-            <header className="flex items-center gap-3 border-b border-brand-line bg-surface-header px-4 py-3 md:hidden">
+            <header className="fixed inset-x-0 top-0 z-[70] flex h-16 items-center gap-3 border-b border-brand-line bg-surface-header px-4 shadow-sm backdrop-blur md:hidden">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="rounded-full p-2 text-brand-ink/70 transition hover:bg-brand-line/30"
+                title="Open navigation menu"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-line bg-surface-card text-brand-ink shadow-sm transition hover:border-brand-green hover:text-brand-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
               >
-                <MenuIcon className="h-5 w-5" />
+                <MenuIcon className="h-6 w-6" />
               </button>
-              <span className="min-w-0 flex-1 font-heading text-[11px] font-bold leading-tight text-brand-green">
+              <span className="min-w-0 flex-1 font-heading text-xs font-bold leading-tight text-brand-green">
                 Onward Abeokuta West Union
               </span>
               <InstallPrompt className="ml-auto shrink-0" popoverAlign="right" />
@@ -110,7 +111,11 @@ export function AppShell({
 
           <main
             className={`mx-auto w-full max-w-6xl flex-1 px-4 ${
-              showMobileTabs ? "pb-32 pt-0 md:pb-6 md:pt-6" : "py-6"
+              showMobileTabs
+                ? isMember
+                  ? "pb-32 pt-0 md:pb-6 md:pt-6"
+                  : "pb-32 pt-20 md:pb-6 md:pt-6"
+                : "py-20 md:py-6"
             }`}
           >
             <NavigationTip isMember={showMobileTabs} />
