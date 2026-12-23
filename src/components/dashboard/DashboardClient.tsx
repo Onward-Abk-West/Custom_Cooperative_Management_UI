@@ -38,7 +38,7 @@ function PendingPinResetsCard({ role, societyId }: { role: Role; societyId: stri
   </Link>;
 }
 
-export function DashboardClient() {
+export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) {
   const [role, setRole] = useState<Role | null>(null);
   const [ownSocietyId, setOwnSocietyId] = useState("");
   const [summary, setSummary] = useState<FinancialSummaryData | null>(null);
@@ -51,9 +51,9 @@ export function DashboardClient() {
 
   useEffect(() => {
     const info = readSessionInfo();
-    setRole(info ? effectiveRole(info) : null);
+    setRole(roleOverride ?? (info ? effectiveRole(info) : null));
     setOwnSocietyId(info?.societyId ?? "");
-  }, []);
+  }, [roleOverride]);
 
   useEffect(() => {
     if (!role || !societyId) {
