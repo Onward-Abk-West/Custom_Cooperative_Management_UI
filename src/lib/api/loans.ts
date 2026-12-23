@@ -3,7 +3,7 @@ import type { Role } from "@/lib/roles";
 import { isSuperadmin } from "@/lib/roles";
 
 export type LoanStatus = "Pending" | "Approved" | "Disbursed" | "Paid";
-export type LoanType = "NormalLoan" | "CarLoan" | "BuildingLoan";
+export type LoanType = "NormalLoan" | "CarLoan" | "BuildingLoan" | "OkadaLoan" | "EducationLoan" | "FurnitureLoan";
 export interface LoanItem {
   id: string;
   societyId: string;

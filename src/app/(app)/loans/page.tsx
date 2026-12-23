@@ -16,7 +16,14 @@ import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 
 const PAGE_SIZE = 25;
 const STATUSES: Array<LoanStatus | ""> = ["", "Pending", "Approved", "Disbursed", "Paid"];
-const LOAN_TYPES: Record<LoanType, string> = { NormalLoan: "Normal Loan", CarLoan: "Car Loan", BuildingLoan: "Building Loan" };
+const LOAN_TYPES: Record<LoanType, string> = {
+  CarLoan: "Car Loan",
+  BuildingLoan: "Building Loan",
+  NormalLoan: "Normal Loan",
+  OkadaLoan: "Okada Loan",
+  EducationLoan: "Education Loan",
+  FurnitureLoan: "Furniture Loan",
+};
 
 function today() { return new Date().toISOString().slice(0, 10); }
 function newIdempotencyKey() { return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`; }

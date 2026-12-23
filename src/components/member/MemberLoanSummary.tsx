@@ -6,7 +6,14 @@ import type { Role } from "@/lib/roles";
 import { Money } from "@/components/money/MoneyPopup";
 import { Pagination } from "@/components/ui/Pagination";
 
-const TYPES: Record<LoanType, string> = { NormalLoan: "Normal Loan", CarLoan: "Car Loan", BuildingLoan: "Building Loan" };
+const TYPES: Record<LoanType, string> = {
+  CarLoan: "Car Loan",
+  BuildingLoan: "Building Loan",
+  NormalLoan: "Normal Loan",
+  OkadaLoan: "Okada Loan",
+  EducationLoan: "Education Loan",
+  FurnitureLoan: "Furniture Loan",
+};
 
 export function MemberLoanSummary({ role, societyId, memberId }: { role: Role; societyId: string; memberId?: string }) {
   const [items, setItems] = useState<LoanItem[]>([]);
