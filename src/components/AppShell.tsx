@@ -41,9 +41,10 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  // Members get an app-style bottom tab bar on phones instead of the
-  // hamburger drawer (staff have too many pages for a tab bar).
+  // Society users get the quick Home/Profile/Settings tabs on phones.
+  // Staff retain the hamburger menu as well for their additional sections.
   const isMember = role === "member";
+  const showMobileTabs = (["member", "admin", "supervisor", "president"] as Role[]).includes(role);
 
   // Society users can read their own profile, so their picture can show in
   // the PWA/mobile shell as well as desktop. System-level superadmins keep
@@ -109,15 +110,15 @@ export function AppShell({
 
           <main
             className={`mx-auto w-full max-w-6xl flex-1 px-4 ${
-              isMember ? "pb-32 pt-0 md:pb-6 md:pt-6" : "py-6"
+              showMobileTabs ? "pb-32 pt-0 md:pb-6 md:pt-6" : "py-6"
             }`}
           >
-            <NavigationTip isMember={isMember} />
+            <NavigationTip isMember={showMobileTabs} />
             {children}
           </main>
         </div>
 
-        {isMember && <MemberTabBar />}
+        {showMobileTabs && <MemberTabBar />}
       </div>
       </MoneyPopupProvider>
     </SocietyProvider>

@@ -66,7 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
   // Member-only pages. On phones these are the bottom tab bar
   // (components/member/MemberTabBar.tsx): Home is "Dashboard" above,
   // then Profile and Settings.
-  { label: "Profile", href: "/records", roles: ["member"] },
+  { label: "Profile", href: "/records", roles: ["member", "admin", "supervisor", "president"] },
   { label: "Settings", href: "/settings", roles: ["member", "supervisor", "developer_superadmin", "onward_superadmin"] },
   {
     label: "Financial Records",

@@ -136,6 +136,9 @@ export default function MemberDetailPage({
           forOfficer
           holder={displayName}
           holderPictureUrl={profile.profilePictureUrl}
+          role={role ?? undefined}
+          societyId={profile.societyId}
+          memberId={memberId}
         />
       </section>
 

@@ -29,6 +29,7 @@ export interface FinancialTransactionListData {
   totalPages: number;
 }
 export interface FinancialTransactionFilters {
+  memberId?: string;
   startDate?: string;
   endDate?: string;
   minimumAmount?: string;
@@ -39,13 +40,16 @@ export interface FinancialTransactionFilters {
 
 export function listFinancialTransactions(role: Role, societyId: string, filters: FinancialTransactionFilters, pageNumber: number, pageSize: number) {
   const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
+  if (filters.memberId) params.set("memberId", filters.memberId);
   if (filters.startDate) params.set("startDate", filters.startDate);
   if (filters.endDate) params.set("endDate", filters.endDate);
   if (filters.minimumAmount) params.set("minimumAmount", filters.minimumAmount);
   if (filters.maximumAmount) params.set("maximumAmount", filters.maximumAmount);
   if (filters.category) params.set("category", filters.category);
   if (filters.search?.trim()) params.set("search", filters.search.trim());
-  const path = role === "developer_superadmin"
+  const path = role === "member"
+    ? "/api/v1/members/me/financial-records"
+    : role === "developer_superadmin"
     ? `/api/v1/developer-superadmin/societies/${societyId}/financial-records/transactions`
     : role === "onward_superadmin"
       ? `/api/v1/onward-superadmin/societies/${societyId}/financial-records/transactions`

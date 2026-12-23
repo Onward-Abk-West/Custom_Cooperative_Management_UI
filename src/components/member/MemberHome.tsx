@@ -88,7 +88,8 @@ export function MemberHome({ fallbackName }: { fallbackName?: string }) {
         <ChevronRightIcon className="h-5 w-5 shrink-0" />
       </Link>
 
-      <MemberRecordsViewer holder={holder} holderPictureUrl={profile?.profilePictureUrl} />
+      <MemberRecordsViewer holder={holder} holderPictureUrl={profile?.profilePictureUrl}
+        role="member" societyId={profile?.societyId} memberId={profile?.userId} />
       {profile?.societyId && <MemberLoanSummary key={profile.societyId} role="member" societyId={profile.societyId} />}
     </div>
   );

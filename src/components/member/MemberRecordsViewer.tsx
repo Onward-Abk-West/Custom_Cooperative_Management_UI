@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Money } from "@/components/money/MoneyPopup";
 import { Avatar } from "./Avatar";
 import { MemberCard } from "./MemberCard";
 import { ChevronRightIcon, ReceiptIcon } from "./MemberIcons";
-import type { FinancialCategory } from "@/lib/api/financial-transactions";
+import { FINANCIAL_CATEGORIES, listFinancialTransactions, type FinancialCategory } from "@/lib/api/financial-transactions";
+import type { Role } from "@/lib/roles";
 import {
   allEntries,
   formatEntryDate,
-  getMemberRecords,
   groupEntries,
   groupEntryCount,
   groupRecords,
@@ -19,6 +19,7 @@ import {
   totalOf,
   type RecordGroup,
   type RecordGroupId,
+  type MemberRecordGroup,
 } from "@/lib/member-records";
 
 /** Gap between cards in the swipe track, in px (matches gap-3). */
@@ -207,14 +208,56 @@ export function MemberRecordsViewer({
   holder,
   holderPictureUrl,
   forOfficer = false,
+  role,
+  societyId,
+  memberId,
 }: {
   holder: string;
   holderPictureUrl?: string | null;
   /** True on the page an officer opens for someone else's records. */
   forOfficer?: boolean;
+  role?: Role;
+  societyId?: string;
+  memberId?: string;
 }) {
-  // Loan details come from the loan book, including approved amounts and repayments.
-  const groups = useMemo(() => groupRecords(getMemberRecords()).filter((group) => group.id !== "loans"), []);
+  const [records, setRecords] = useState<MemberRecordGroup[]>([]);
+  const [recordsError, setRecordsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!role || !societyId || !memberId) {
+      setRecords([]);
+      return;
+    }
+    let cancelled = false;
+    setRecordsError(null);
+    listFinancialTransactions(role, societyId, { memberId }, 1, 100)
+      .then((response) => {
+        if (cancelled) return;
+        if (!response.success || !response.data) {
+          setRecordsError(response.message || "Financial records could not be loaded.");
+          setRecords([]);
+          return;
+        }
+        const grouped = new Map<FinancialCategory, MemberRecordGroup>();
+        for (const item of response.data.items) {
+          if (!FINANCIAL_CATEGORIES.includes(item.category as FinancialCategory)) continue;
+          const category = item.category as FinancialCategory;
+          const current = grouped.get(category) ?? { category, entries: [] };
+          current.entries.push({ id: item.id, date: item.transactionDate, amount: item.amount, category });
+          grouped.set(category, current);
+        }
+        setRecords([...grouped.values()]);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setRecordsError(error instanceof Error ? error.message : "Financial records could not be loaded.");
+          setRecords([]);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [memberId, role, societyId]);
+
+  const groups = useMemo(() => groupRecords(records), [records]);
   const [active, setActive] = useState(0);
   const [scope, setScope] = useState<Scope>({ kind: "all" });
   const [expandedIds, setExpandedIds] = useState<RecordGroupId[]>([]);
@@ -322,11 +365,12 @@ export function MemberRecordsViewer({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-xs text-brand-ink/60">
-        Figures shown are sample data — {forOfficer ? "this member's" : "your own"} recorded amounts
-        will appear here once the system can return them.
+        Figures shown are the recorded {forOfficer ? "member's" : "personal"} amounts returned for this account.
       </p>
 
-      {groups.length === 0 ? (
+      {recordsError ? (
+        <p role="alert" className="rounded-xl bg-status-bad/10 p-3 text-sm text-status-bad">{recordsError}</p>
+      ) : groups.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
           No financial records have been recorded {forOfficer ? "for this member" : "for you"} yet.
         </div>

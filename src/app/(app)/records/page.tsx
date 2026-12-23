@@ -10,6 +10,7 @@ import { ApiError } from "@/lib/api-client";
 import { IdCardIcon, UserIcon } from "@/components/member/MemberIcons";
 import { KeyValueRow, MemberCard } from "@/components/member/MemberCard";
 import { MemberPageHeader } from "@/components/member/MemberPageHeader";
+import { MemberRecordsViewer } from "@/components/member/MemberRecordsViewer";
 import { getMyProfile, type MemberProfileData } from "@/lib/api/members";
 import { enrolmentDate } from "@/lib/member-profile";
 import { requestPinReset, type PinResetRequestData } from "@/lib/api/pin-reset";
@@ -17,6 +18,7 @@ import {
   createProfileUpdateRequest,
   type ProfileUpdateRequestData,
 } from "@/lib/api/profile-update-requests";
+import { effectiveRole, readSessionInfo } from "@/lib/session";
 
 /**
  * "My Records" (see src/lib/roles.ts's NAV_ITEMS) — a Member's own
@@ -37,6 +39,8 @@ export default function RecordsPage() {
   const [profile, setProfile] = useState<MemberProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const session = readSessionInfo();
+  const role = session ? effectiveRole(session) : null;
 
   useEffect(() => {
     getMyProfile()
@@ -101,8 +105,27 @@ export default function RecordsPage() {
         </>
       )}
 
-      <ProfileUpdateRequestCard />
-      <PinResetRequestCard />
+      {profile && role && (
+        <section className="md:col-span-2">
+          <MemberRecordsViewer
+            holder={profile.name || profile.email || "Member"}
+            holderPictureUrl={profile.profilePictureUrl}
+            role={role}
+            societyId={profile.societyId}
+            memberId={profile.userId}
+          />
+        </section>
+      )}
+
+      {profile?.roles.every((value) => value === "Member") && (
+        <>
+          <ProfileUpdateRequestCard />
+          <PinResetRequestCard />
+        </>
+      )}
+      {profile?.roles.some((value) => ["Supervisor", "President", "Admin"].includes(value)) && (
+        <PinResetRequestCard />
+      )}
     </div>
   );
 }
