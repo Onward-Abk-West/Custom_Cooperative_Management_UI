@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -24,6 +24,7 @@ import { useSessionInfo } from "@/lib/use-session-info";
 import { useSociety } from "@/lib/society-context";
 import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
+import { listLoans, recordLoanRepayment, type LoanItem } from "@/lib/api/loans";
 
 /** Record member transactions and correct the most recently created entry. */
 export default function FinancialRecordsPage() {
@@ -111,8 +112,17 @@ function DeveloperTransactionSection() {
     <TransactionForm key={societyId}
       societyId={societyId}
       role="developer_superadmin"
-      create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod) =>
-        createFinancialTransactionForSociety(societyId, memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
+      create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod, loanId) =>
+        loanId
+          ? recordLoanRepayment("developer_superadmin", societyId, loanId, {
+              amount, repaymentDate: transactionDate, idempotencyKey: crypto.randomUUID(),
+              referenceNumber: referenceNumber || null, paymentMethod: paymentMethod || null,
+            }).then((response) => ({ ...response, data: response.data ? {
+              id: response.data.repaymentId, societyId, memberId, category, amount,
+              transactionDate, createdByUserId: "", createdAtUtc: new Date().toISOString(),
+              version: 1, referenceNumber: referenceNumber || null, paymentMethod: paymentMethod || null,
+            } : null }))
+          : createFinancialTransactionForSociety(societyId, memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
       }
       update={(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod, correctionReason) =>
         updateFinancialTransactionForSociety(
@@ -136,8 +146,17 @@ function AdminTransactionCard({ societyId }: { societyId: string }) {
     <TransactionForm key={societyId}
       societyId={societyId}
       role="admin"
-      create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod) =>
-        createFinancialTransactionAsAdmin(memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
+      create={(memberId, category, amount, transactionDate, referenceNumber, paymentMethod, loanId) =>
+        loanId
+          ? recordLoanRepayment("admin", societyId, loanId, {
+              amount, repaymentDate: transactionDate, idempotencyKey: crypto.randomUUID(),
+              referenceNumber: referenceNumber || null, paymentMethod: paymentMethod || null,
+            }).then((response) => ({ ...response, data: response.data ? {
+              id: response.data.repaymentId, societyId, memberId, category, amount,
+              transactionDate, createdByUserId: "", createdAtUtc: new Date().toISOString(),
+              version: 1, referenceNumber: referenceNumber || null, paymentMethod: paymentMethod || null,
+            } : null }))
+          : createFinancialTransactionAsAdmin(memberId, category, amount, transactionDate, referenceNumber, paymentMethod)
       }
       update={(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod, correctionReason) =>
         updateFinancialTransactionAsAdmin(transactionId, category, amount, transactionDate, version, referenceNumber, paymentMethod, correctionReason)
@@ -161,6 +180,7 @@ function TransactionForm({
     transactionDate: string,
     referenceNumber: string,
     paymentMethod: PaymentMethod | ""
+    , loanId?: string | null
   ) => Promise<ApiEnvelope<CreatedFinancialTransactionData>>;
   update: (
     transactionId: string,
@@ -179,9 +199,27 @@ function TransactionForm({
   const [transactionDate, setTransactionDate] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
+  const [loanId, setLoanId] = useState<string>("");
+  const [memberLoans, setMemberLoans] = useState<LoanItem[]>([]);
+  const [loadingLoans, setLoadingLoans] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedFinancialTransactionData | null>(null);
+
+  useEffect(() => {
+    setLoanId("");
+    setMemberLoans([]);
+    if (!memberId || category !== "Loan Repayment") return;
+    let cancelled = false;
+    setLoadingLoans(true);
+    listLoans(role, societyId, { pageNumber: 1, pageSize: 100, memberId, status: "Disbursed" })
+      .then((response) => {
+        if (!cancelled && response.success && response.data) setMemberLoans(response.data.items.filter((loan) => loan.outstandingBalance > 0));
+      })
+      .catch(() => { if (!cancelled) setMemberLoans([]); })
+      .finally(() => { if (!cancelled) setLoadingLoans(false); });
+    return () => { cancelled = true; };
+  }, [category, memberId, role, societyId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -199,10 +237,14 @@ function TransactionForm({
       setError("Select a transaction date.");
       return;
     }
+    if (category === "Loan Repayment" && !loanId) {
+      setError("Select the specific loan this repayment belongs to.");
+      return;
+    }
     if (!await confirmAction("Record this transaction?", `Record ${category} for ₦${parsedAmount.toLocaleString()} on ${transactionDate}?`, "Record transaction")) return;
     setSubmitting(true);
     try {
-      const response = await create(memberId, category, parsedAmount, transactionDate, referenceNumber, paymentMethod);
+      const response = await create(memberId, category, parsedAmount, transactionDate, referenceNumber, paymentMethod, loanId || null);
       if (!response.success || !response.data) {
         setError(response.message || "The transaction could not be recorded.");
         return;
@@ -214,6 +256,7 @@ function TransactionForm({
       setTransactionDate("");
       setReferenceNumber("");
       setPaymentMethod("");
+      setLoanId("");
     } catch (err) {
       const message = err instanceof ApiError ? err.message || "The transaction could not be recorded." : "Could not reach the server.";
       setError(message); await showError("Transaction not recorded", message);
@@ -250,6 +293,17 @@ function TransactionForm({
             ))}
           </select>
         </div>
+
+        {category === "Loan Repayment" && (
+          <div>
+            <label htmlFor="transaction-loan" className="mb-1 block text-sm font-semibold text-heading">Target loan</label>
+            <select id="transaction-loan" value={loanId} onChange={(e) => setLoanId(e.target.value)} disabled={!memberId || loadingLoans || submitting} className="w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30">
+              <option value="">{!memberId ? "Select a member first" : loadingLoans ? "Loading member loans…" : memberLoans.length ? "Select a loan" : "No outstanding loans found"}</option>
+              {memberLoans.map((loan) => <option key={loan.id} value={loan.id}>{loan.loanType ? loan.loanType.replace(/Loan$/, " Loan") : "Loan"} · Outstanding ₦{loan.outstandingBalance.toLocaleString()} · {loan.approvalDate}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-brand-ink/60">This repayment will be posted to the selected loan and its outstanding balance.</p>
+          </div>
+        )}
 
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="min-w-0">

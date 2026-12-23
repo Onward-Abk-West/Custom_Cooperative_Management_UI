@@ -64,6 +64,7 @@ export const CATEGORY_GROUP: Record<FinancialCategory, RecordGroupId> = {
   "Okada Loan": "loans",
   "Education Loan": "loans",
   "Furniture Loan": "loans",
+  "Loan Repayment": "loans",
   Kasolayo: "other",
   Household: "other",
 };

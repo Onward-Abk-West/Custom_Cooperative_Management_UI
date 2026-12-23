@@ -5,6 +5,7 @@ export const FINANCIAL_CATEGORIES = [
   "Shares", "Savings", "Normal Loan", "Car Loan", "Car Loan Savings",
   "Building Loan", "B. Loan Savings", "Okada Loan", "Okada Loan Savings",
   "Kasolayo", "Special Savings", "Land Savings", "Household", "Education Loan", "Furniture Loan",
+  "Loan Repayment",
 ] as const;
 export type FinancialCategory = (typeof FINANCIAL_CATEGORIES)[number];
 export type PaymentMethod = "Cash" | "Transfer";
