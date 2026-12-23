@@ -26,6 +26,7 @@ import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 import { listLoans, recordLoanRepayment, type LoanItem } from "@/lib/api/loans";
 import { getFinancialSummary } from "@/lib/api/financial-summary";
+import { getLoanBalanceSettings } from "@/lib/api/loan-balance-settings";
 
 const SAVINGS_CATEGORIES: FinancialCategory[] = ["Shares", "Savings", "Car Loan Savings", "B. Loan Savings", "Okada Loan Savings", "Special Savings", "Land Savings"];
 const OTHER_CATEGORIES: FinancialCategory[] = ["Kasolayo", "Household"];
@@ -203,6 +204,7 @@ function TransactionForm({
   const [recordGroup, setRecordGroup] = useState<RecordGroup>("savings");
   const [category, setCategory] = useState<FinancialCategory>(SAVINGS_CATEGORIES[0]);
   const [configuredLoanCategories, setConfiguredLoanCategories] = useState<FinancialCategory[]>(DEFAULT_LOAN_CATEGORIES);
+  const [configuredSavingsCategories, setConfiguredSavingsCategories] = useState<FinancialCategory[]>(SAVINGS_CATEGORIES);
   const [amount, setAmount] = useState("");
   const [transactionDate, setTransactionDate] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -215,7 +217,7 @@ function TransactionForm({
   const [created, setCreated] = useState<CreatedFinancialTransactionData | null>(null);
 
   const groupCategories: Record<RecordGroup, FinancialCategory[]> = {
-    savings: SAVINGS_CATEGORIES,
+    savings: configuredSavingsCategories,
     loans: [...configuredLoanCategories, "Loan Repayment"],
     other: OTHER_CATEGORIES,
   };
@@ -231,6 +233,16 @@ function TransactionForm({
     }).catch(() => { /* Keep safe defaults if the summary is unavailable. */ });
     return () => { cancelled = true; };
   }, [role, societyId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLoanBalanceSettings(societyId).then((response) => {
+      if (cancelled || !response.success || !response.data?.savingsCategories?.length) return;
+      const available = response.data.savingsCategories.filter((value): value is FinancialCategory => SAVINGS_CATEGORIES.includes(value as FinancialCategory));
+      if (available.length) setConfiguredSavingsCategories(available);
+    }).catch(() => { /* Keep defaults if category settings are unavailable. */ });
+    return () => { cancelled = true; };
+  }, [societyId]);
 
   useEffect(() => {
     setLoanId("");
