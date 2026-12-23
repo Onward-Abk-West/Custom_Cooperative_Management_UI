@@ -28,10 +28,11 @@ import { listLoans, recordLoanRepayment, type LoanItem } from "@/lib/api/loans";
 import { getFinancialSummary } from "@/lib/api/financial-summary";
 import { getLoanBalanceSettings } from "@/lib/api/loan-balance-settings";
 
-const SAVINGS_CATEGORIES: FinancialCategory[] = ["Shares", "Savings", "Car Loan Savings", "B. Loan Savings", "Okada Loan Savings", "Special Savings", "Land Savings"];
+const SHARES_CATEGORIES: FinancialCategory[] = ["Shares"];
+const SAVINGS_CATEGORIES: FinancialCategory[] = ["Savings", "Car Loan Savings", "B. Loan Savings", "Okada Loan Savings", "Special Savings", "Land Savings"];
 const OTHER_CATEGORIES: FinancialCategory[] = ["Kasolayo", "Household"];
 const DEFAULT_LOAN_CATEGORIES: FinancialCategory[] = ["Normal Loan", "Car Loan", "Building Loan"];
-type RecordGroup = "savings" | "loans" | "other";
+type RecordGroup = "shares" | "savings" | "loans" | "other";
 
 /** Record member transactions and correct the most recently created entry. */
 export default function FinancialRecordsPage() {
@@ -201,8 +202,8 @@ function TransactionForm({
   ) => Promise<ApiEnvelope<UpdatedFinancialTransactionData>>;
 }) {
   const [memberId, setMemberId] = useState("");
-  const [recordGroup, setRecordGroup] = useState<RecordGroup>("savings");
-  const [category, setCategory] = useState<FinancialCategory>(SAVINGS_CATEGORIES[0]);
+  const [recordGroup, setRecordGroup] = useState<RecordGroup>("shares");
+  const [category, setCategory] = useState<FinancialCategory>(SHARES_CATEGORIES[0]);
   const [configuredLoanCategories, setConfiguredLoanCategories] = useState<FinancialCategory[]>(DEFAULT_LOAN_CATEGORIES);
   const [configuredSavingsCategories, setConfiguredSavingsCategories] = useState<FinancialCategory[]>(SAVINGS_CATEGORIES);
   const [amount, setAmount] = useState("");
@@ -217,6 +218,7 @@ function TransactionForm({
   const [created, setCreated] = useState<CreatedFinancialTransactionData | null>(null);
 
   const groupCategories: Record<RecordGroup, FinancialCategory[]> = {
+    shares: SHARES_CATEGORIES,
     savings: configuredSavingsCategories,
     loans: [...configuredLoanCategories, "Loan Repayment"],
     other: OTHER_CATEGORIES,
@@ -317,9 +319,9 @@ function TransactionForm({
         <div>
           <label htmlFor="transaction-group" className="mb-1 block text-sm font-semibold text-heading">Record type</label>
           <select id="transaction-group" value={recordGroup} onChange={(e) => { const next = e.target.value as RecordGroup; setRecordGroup(next); setCategory(groupCategories[next][0]); }} className="mb-3 w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30">
-            <option value="savings">Savings</option><option value="loans">Loans</option><option value="other">Other</option>
+            <option value="shares">Shares</option><option value="savings">Savings</option><option value="loans">Loans</option><option value="other">Other</option>
           </select>
-          <label htmlFor="transaction-category" className="mb-1 block text-sm font-semibold text-heading">{recordGroup === "savings" ? "Savings category" : recordGroup === "loans" ? "Loan category" : "Other category"}</label>
+          <label htmlFor="transaction-category" className="mb-1 block text-sm font-semibold text-heading">{recordGroup === "shares" ? "Share category" : recordGroup === "savings" ? "Savings category" : recordGroup === "loans" ? "Loan category" : "Other category"}</label>
           <select
             id="transaction-category"
             value={category}

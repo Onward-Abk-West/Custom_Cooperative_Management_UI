@@ -86,8 +86,9 @@ export interface RecordGroup {
 }
 
 /**
- * Sorts per-category records into cards. Cards with no records are left
- * out, so a member with no loans simply has no Loans card.
+ * Sorts per-category records into cards. Shares is always represented so
+ * every member has a dedicated Shares finance card, including members whose
+ * current recorded shares total is zero. Other empty groups remain hidden.
  */
 export function groupRecords(records: MemberRecordGroup[]): RecordGroup[] {
   const order = new Map<FinancialCategory, number>(
@@ -99,7 +100,10 @@ export function groupRecords(records: MemberRecordGroup[]): RecordGroup[] {
     categories: records
       .filter((r) => CATEGORY_GROUP[r.category] === id && r.entries.length > 0)
       .sort((a, b) => (order.get(a.category) ?? 0) - (order.get(b.category) ?? 0)),
-  })).filter((g) => g.categories.length > 0);
+  })).map((group) => group.id === "shares" && group.categories.length === 0
+    ? { ...group, categories: [{ category: "Shares" as FinancialCategory, entries: [] }] }
+    : group
+  ).filter((g) => g.categories.length > 0);
 }
 
 /** Sum of everything recorded under every category in the card. */

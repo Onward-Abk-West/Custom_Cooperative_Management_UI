@@ -6,8 +6,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BarChart } from "@/components/dashboard/BarChart";
 import { ChartCard } from "@/components/dashboard/ChartCard";
-import { LoanBalanceConfiguration } from "@/components/dashboard/LoanBalanceConfiguration";
-import { DEFAULT_LOAN_BALANCE_CATEGORIES } from "@/lib/api/loan-balance-settings";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Money } from "@/components/money/MoneyPopup";
 import { ApiError } from "@/lib/api-client";
@@ -128,8 +126,11 @@ export function DashboardClient() {
     return <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/65">Your society could not be determined from your session. Try signing in again.</div>;
   }
 
-  const categories = (summary?.categoryTotals ?? []).filter((item) => item.transactionCount > 0)
-    .sort((a, b) => b.totalAmount - a.totalAmount);
+  const categories = [...(summary?.categoryTotals ?? [])].filter((item) => item.transactionCount > 0);
+  if (summary && !categories.some((item) => item.category === "Shares")) {
+    categories.push({ category: "Shares", totalAmount: 0, transactionCount: 0 });
+  }
+  categories.sort((a, b) => b.totalAmount - a.totalAmount);
 
   return <div className="flex min-w-0 flex-col gap-5">
     <header className="flex flex-wrap items-end justify-between gap-3">
@@ -146,7 +147,7 @@ export function DashboardClient() {
 
     <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard label="Total savings" money={summary ? totals : undefined} value={summary ? undefined : loading ? "Loading…" : "N/A"} note="Savings categories recorded to date" tone="green" accent="var(--stat-green)" valueColor="var(--stat-green)" />
-      <StatCard label="Loans outstanding" money={summary ? summary.loansOutstanding ?? 0 : undefined} value={summary ? undefined : loading ? "Loading…" : "N/A"} note={summary ? `${summary.activeLoanCount ?? 0} active loans${summary.activeBorrowerCount !== undefined ? ` across ${summary.activeBorrowerCount} members` : ""}` : "Loan balance data is unavailable"} action={summary ? <div className="flex flex-col gap-2"><p className="text-xs text-white/80">Included: {(summary.loanBalanceCategories ?? DEFAULT_LOAN_BALANCE_CATEGORIES).join(", ")}</p><LoanBalanceConfiguration key={societyId} societyId={societyId} role={role} onSaved={() => setReload((value) => value + 1)} /></div> : undefined} tone="red" accent="var(--stat-red)" valueColor="var(--stat-red)" />
+      <StatCard label="Loans outstanding" money={summary ? summary.loansOutstanding ?? 0 : undefined} value={summary ? undefined : loading ? "Loading…" : "N/A"} note={summary ? `${summary.activeLoanCount ?? 0} active loans${summary.activeBorrowerCount !== undefined ? ` across ${summary.activeBorrowerCount} members` : ""}` : "Loan balance data is unavailable"} tone="red" accent="var(--stat-red)" valueColor="var(--stat-red)" />
       <StatCard label="Total members" value={memberCount === null ? (loading ? "Loading…" : "N/A") : memberCount.toLocaleString()} note="Users with the Member role in this society" tone="blue" accent="var(--stat-blue)" valueColor="var(--stat-blue)" />
       <StatCard label="Repayment rate" value={summary?.repaymentRate == null ? (summary ? "N/A" : loading ? "Loading…" : "N/A") : `${summary.repaymentRate}%`} note={summary?.repaymentRate == null ? "No disbursed loans to calculate a rate" : "Repaid amount against all disbursed loans"} tone="gold" accent="var(--stat-gold)" valueColor="var(--stat-gold)" />
     </div>
