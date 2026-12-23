@@ -40,6 +40,11 @@ export function patchMemberProfile(memberId: string, changes: MemberProfilePatch
   return apiPatch<ApiEnvelope<MemberProfileData>>(`/api/v1/members/${memberId}`, changes);
 }
 
+/** PATCH /api/v1/members/me — self-profile update for society users. */
+export function patchMyProfile(changes: MemberProfilePatch) {
+  return apiPatch<ApiEnvelope<MemberProfileData>>("/api/v1/members/me", changes);
+}
+
 /** GET /api/v1/members/me — Member role only. */
 export function getMyProfile() {
   return apiGet<ApiEnvelope<MemberProfileData>>("/api/v1/members/me");

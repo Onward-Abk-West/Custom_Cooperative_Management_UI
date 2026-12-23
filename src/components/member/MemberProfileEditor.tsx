@@ -6,13 +6,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ApiError } from "@/lib/api-client";
-import { patchMemberProfile, type MemberProfileData } from "@/lib/api/members";
+import { patchMemberProfile, patchMyProfile, type MemberProfileData } from "@/lib/api/members";
 import { createAdminProfileUpdateRequest } from "@/lib/api/profile-update-requests";
 import { completeMemberName, enrolmentDate, profileChanges } from "@/lib/member-profile";
 import type { Role } from "@/lib/roles";
 
-export function MemberProfileEditor({ profile, role, onChanged }: {
-  profile: MemberProfileData; role: Role | null; onChanged: (profile: MemberProfileData) => void;
+export function MemberProfileEditor({ profile, role, onChanged, isSelf = false }: {
+  profile: MemberProfileData; role: Role | null; onChanged: (profile: MemberProfileData) => void; isSelf?: boolean;
 }) {
   const [name, setName] = useState(profile.name ?? "");
   const [email, setEmail] = useState(profile.email ?? "");
@@ -24,7 +24,8 @@ export function MemberProfileEditor({ profile, role, onChanged }: {
   const [notice, setNotice] = useState<string | null>(null);
   const [approvalRequired, setApprovalRequired] = useState(false);
   const ordinaryMember = profile.roles.includes("Member") && profile.roles.every((r) => r === "Member");
-  const canEdit = role === "developer_superadmin" || role === "supervisor" || (role === "admin" && ordinaryMember);
+  const canEdit = role === "developer_superadmin" || role === "supervisor" || (role === "president" && isSelf) ||
+    (role === "admin" && (ordinaryMember || isSelf));
 
   async function save(requestApproval: boolean, enrolmentOnly = false) {
     setError(null); setNotice(null);
@@ -55,7 +56,7 @@ export function MemberProfileEditor({ profile, role, onChanged }: {
           (changes.joiningMonth !== undefined ? " Use Save enrolment date to apply the date separately." : ""));
         setApprovalRequired(false);
       } else {
-        const result = await patchMemberProfile(profile.userId, changes);
+        const result = await (isSelf ? patchMyProfile(changes) : patchMemberProfile(profile.userId, changes));
         if (!result.success || !result.data) throw new Error(result.message || "The profile could not be updated.");
         onChanged(result.data);
         if (!enrolmentOnly) {

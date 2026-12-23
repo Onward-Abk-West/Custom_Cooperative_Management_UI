@@ -16,11 +16,12 @@ import {
   UserIcon,
 } from "@/components/member/MemberIcons";
 import { MemberCard } from "@/components/member/MemberCard";
+import { MemberProfileEditor } from "@/components/member/MemberProfileEditor";
 import { MemberPageHeader } from "@/components/member/MemberPageHeader";
 import { getMyProfile } from "@/lib/api/members";
 import { removeProfilePicture } from "@/lib/api/profile-picture";
 import { ProfilePhotoPicker } from "@/components/member/ProfilePhotoPicker";
-import { logout, readSessionInfo } from "@/lib/session";
+import { effectiveRole, logout, readSessionInfo } from "@/lib/session";
 import { LoanBalanceConfiguration } from "@/components/dashboard/LoanBalanceConfiguration";
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
@@ -63,7 +64,7 @@ function SettingsRow({
 
 export default function SettingsPage() {
   const session = readSessionInfo();
-  const role = session?.role ?? null;
+  const role = session ? effectiveRole(session) : null;
   const { societyId } = useSociety();
   const [name, setName] = useState<string | null>(null);
   const [contact, setContact] = useState<string | null>(null);
@@ -235,9 +236,28 @@ export default function SettingsPage() {
 
 function StaffSettings({ role, societyId }: { role: Role; societyId: string }) {
   const canConfigure = role === "supervisor" || isSuperadmin(role);
+  const canEditOwnProfile = role === "supervisor" || role === "president" || role === "admin";
+  const [profile, setProfile] = useState<Awaited<ReturnType<typeof getMyProfile>>["data"]>(null);
+
+  useEffect(() => {
+    if (!canEditOwnProfile) return;
+    let cancelled = false;
+    getMyProfile().then((response) => {
+      if (!cancelled && response.success && response.data) setProfile(response.data);
+    }).catch(() => { /* The access-scope card remains available if profile loading fails. */ });
+    return () => { cancelled = true; };
+  }, [canEditOwnProfile]);
+
   return (
     <div className="mx-auto grid w-full max-w-5xl items-start gap-4">
       <MemberPageHeader title="Settings" subtitle="Society configuration and access" />
+      {canEditOwnProfile && (profile ? (
+        <MemberProfileEditor profile={profile} role={role} isSelf onChanged={setProfile} />
+      ) : (
+        <MemberCard icon={<UserIcon className="h-6 w-6" />} title="My profile">
+          <p className="border-t border-brand-line/70 pt-3 text-sm text-brand-ink/60">Loading your profile…</p>
+        </MemberCard>
+      ))}
       {canConfigure ? (
         <MemberCard icon={<ShieldIcon className="h-6 w-6" />} title="Financial categories" subtitle="Configure which loan categories are used for this society’s loan balances">
           {societyId ? (

@@ -45,11 +45,12 @@ export function AppShell({
   // hamburger drawer (staff have too many pages for a tab bar).
   const isMember = role === "member";
 
-  // Members can read their own profile (GET /members/me is Member-only),
-  // so their picture can show in the sidebar; other roles show initials.
+  // Society users can read their own profile, so their picture can show in
+  // the PWA/mobile shell as well as desktop. System-level superadmins keep
+  // the initials treatment because they do not belong to a society.
   const [pictureUrl, setPictureUrl] = useState<string | null>(null);
   useEffect(() => {
-    if (!isMember) return;
+    if (!( ["member", "admin", "supervisor", "president"] as Role[]).includes(role)) return;
     let cancelled = false;
     getMyProfile()
       .then((response) => {
@@ -63,7 +64,7 @@ export function AppShell({
     return () => {
       cancelled = true;
     };
-  }, [isMember]);
+  }, [role]);
 
   // Settings changes the picture without a reload; keep the sidebar in step.
   useEffect(() => {
