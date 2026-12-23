@@ -11,7 +11,7 @@ import { Money } from "@/components/money/MoneyPopup";
 import { ApiError } from "@/lib/api-client";
 import { getFinancialSummary, type FinancialSummaryData } from "@/lib/api/financial-summary";
 import { listSocietyMembers } from "@/lib/api/society-members";
-import { readSessionInfo } from "@/lib/session";
+import { effectiveRole, readSessionInfo } from "@/lib/session";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { useSociety } from "@/lib/society-context";
 import { usePendingPinResetCount } from "@/lib/use-pending-pin-resets";
@@ -51,7 +51,7 @@ export function DashboardClient() {
 
   useEffect(() => {
     const info = readSessionInfo();
-    setRole(info?.role ?? null);
+    setRole(info ? effectiveRole(info) : null);
     setOwnSocietyId(info?.societyId ?? "");
   }, []);
 

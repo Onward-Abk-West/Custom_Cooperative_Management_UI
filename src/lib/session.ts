@@ -98,6 +98,16 @@ function primaryRole(roles: Role[]): Role {
   return roles[0] ?? "member";
 }
 
+/**
+ * Resolve the role that should drive the application shell and dashboard.
+ * A President/Supervisor is also commonly a Member in the backend role list;
+ * governance roles must win so they receive the society dashboard rather
+ * than the member-only home view.
+ */
+export function effectiveRole(info: Pick<SessionInfo, "role" | "roles">): Role {
+  return primaryRole(info.roles?.length ? info.roles : [info.role]);
+}
+
 export function sessionInfoFromAuthData(data: AuthSessionData): SessionInfo {
   const roles = mapBackendRoles(data.roles);
   return {

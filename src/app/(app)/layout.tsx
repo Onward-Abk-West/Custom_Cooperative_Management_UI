@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { AppShell } from "@/components/AppShell";
 import { getMockSession } from "@/lib/mock-session";
-import { SESSION_INFO_COOKIE_NAME, parseSessionInfoCookie } from "@/lib/session";
+import { effectiveRole, SESSION_INFO_COOKIE_NAME, parseSessionInfoCookie } from "@/lib/session";
 
 /**
  * Shell for every authenticated route. The proxy already guarantees the
@@ -52,7 +52,7 @@ export default async function AppLayout({
 
   return (
     <AppShell
-      role={session.role}
+      role={effectiveRole(session)}
       societies={[]}
       currentSocietyId={session.societyId ?? ""}
       userName={session.displayName}
