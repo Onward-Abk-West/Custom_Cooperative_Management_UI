@@ -3,7 +3,7 @@
 import { MembershipNumber } from "@/components/member/MembershipNumber";
 import { formatMembershipNumber } from "@/lib/membership-number";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { FINANCIAL_CATEGORIES, listFinancialTransactions, type FinancialTransactionFilters, type FinancialTransactionListItem } from "@/lib/api/financial-transactions";
 import { FinancialCorrectionForm } from "@/components/member/FinancialCorrectionForm";
@@ -61,14 +61,6 @@ export default function FinancialTransactionsPage() {
     return () => { cancelled = true; };
   }, [role, societyId, filters, pageNumber, pageSize, revision]);
 
-  const heading = useMemo(() => {
-    if (!rows.length) return "Financial Transactions";
-    const dates = new Set(rows.map((row) => row.transactionDate.slice(0, 7)));
-    if (dates.size !== 1) return "Financial Transactions";
-    return new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" })
-      .format(new Date(`${rows[0].transactionDate.slice(0, 7)}-01T00:00:00Z`)).toUpperCase();
-  }, [rows]);
-
   if (!role) return <p className="text-sm text-brand-ink/60">Loading…</p>;
   if (!(isSuperadmin(role) || ["admin", "supervisor", "president"].includes(role)))
     return <p className="text-sm text-brand-ink/60">Financial transaction access is not available for your role.</p>;
@@ -83,8 +75,8 @@ export default function FinancialTransactionsPage() {
   return <div className="flex min-w-0 flex-col gap-5">
     <header>
       <button type="button" disabled={loading} onClick={() => setRevision((v) => v + 1)} className="float-right rounded-full border border-brand-line px-4 py-2 text-sm">Refresh</button>
-      <h1 className="font-heading text-2xl font-bold text-heading">{heading}</h1>
-      <p className="mt-1 text-sm text-brand-ink/60">Transactions for the selected society · {totalCount.toLocaleString()} total</p>
+      <h1 className="font-heading text-2xl font-bold text-heading">Financial Transactions</h1>
+      <p className="mt-1 text-sm text-brand-ink/60">All transactions for the selected society · {totalCount.toLocaleString()} total</p>
     </header>
 
     <form onSubmit={applyFilters} className="grid min-w-0 grid-cols-1 gap-3 rounded-2xl bg-surface-card p-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -96,6 +88,12 @@ export default function FinancialTransactionsPage() {
       <label className="text-xs font-semibold text-heading">Maximum amount<input type="number" min="0" step="0.01" value={draft.maximumAmount ?? ""} onChange={(e) => setDraft((v) => ({ ...v, maximumAmount: e.target.value }))} className="mt-1 w-full rounded-xl border border-brand-line bg-transparent px-3 py-2 text-sm font-normal text-brand-ink" /></label>
       <div className="flex items-end gap-2"><button className="rounded-full bg-brand-green px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={loading}>Apply filters</button><button type="button" onClick={() => { setDraft({}); setFilters({}); setPageNumber(1); }} className="rounded-full border border-brand-line px-4 py-2 text-sm">Clear</button></div>
     </form>
+
+    {Object.values(filters).some(Boolean) && (
+      <p className="-mt-2 text-xs text-brand-ink/60" role="status">
+        Filters applied. Click Clear to return to all transactions.
+      </p>
+    )}
 
     {error && <p role="alert" className="rounded-xl bg-status-bad/10 p-3 text-sm text-status-bad">{error}</p>}
     {loading ? <div className="animate-pulse rounded-2xl bg-surface-card p-8 text-sm text-brand-ink/60">Loading transactions…</div> : rows.length === 0 ? <div className="rounded-2xl border border-dashed border-brand-line p-8 text-center text-sm text-brand-ink/60">No financial transactions match these filters.</div> :

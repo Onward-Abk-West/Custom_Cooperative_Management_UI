@@ -10,6 +10,7 @@ import { MemberTabBar } from "@/components/member/MemberTabBar";
 import { MoneyPopupProvider } from "@/components/money/MoneyPopup";
 import { getMyProfile } from "@/lib/api/members";
 import { PROFILE_PICTURE_EVENT } from "@/lib/api/profile-picture";
+import { NavigationTip } from "@/components/NavigationTip";
 
 /**
  * Composes the sidebar with the rest of the authenticated shell.
@@ -110,6 +111,7 @@ export function AppShell({
               isMember ? "pb-32 pt-0 md:pb-6 md:pt-6" : "py-6"
             }`}
           >
+            <NavigationTip isMember={isMember} />
             {children}
           </main>
         </div>

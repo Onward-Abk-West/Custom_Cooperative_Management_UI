@@ -346,11 +346,7 @@ export function Sidebar({
                         : [...current, item.href]);
                     }}
                     title={
-                      collapsed
-                        ? badge
-                          ? `${item.label} (${badgeLabel})`
-                          : item.label
-                        : undefined
+                      badge ? `${item.label} (${badgeLabel})` : item.label
                     }
                     className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
                       active
@@ -374,7 +370,7 @@ export function Sidebar({
                   </button> : <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
-                    title={collapsed ? (badge ? `${item.label} (${badgeLabel})` : item.label) : undefined}
+                    title={badge ? `${item.label} (${badgeLabel})` : item.label}
                     onClick={onCloseMobile}
                     className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active ? "bg-brand-green text-brand-cream" : "text-brand-ink/70 hover:bg-brand-line/30 hover:text-brand-ink"} ${collapsed ? "justify-center" : ""}`}
                   ><ItemIcon className="h-5 w-5 shrink-0" />{!collapsed && <span className="truncate">{item.label}</span>}</Link>}
