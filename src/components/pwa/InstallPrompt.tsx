@@ -8,6 +8,23 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const installSubscribers = new Set<(event: BeforeInstallPromptEvent | null) => void>();
+let pendingInstallEvent: BeforeInstallPromptEvent | null = null;
+
+function publishInstallEvent(event: BeforeInstallPromptEvent | null) {
+  pendingInstallEvent = event;
+  installSubscribers.forEach((subscriber) => subscriber(event));
+}
+
+function isStandaloneDisplay() {
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches
+  );
+}
+
 type IosMode = "safari" | "other-browser";
 
 /**
@@ -86,6 +103,7 @@ export function InstallPrompt({
 }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [iosMode, setIosMode] = useState<IosMode | null>(null);
+  const [installed, setInstalled] = useState(false);
   const [open, setOpen] = useState(false);
   // True from the tap until Chrome's install dialog closes. Chrome can take
   // a noticeable moment to show that dialog, and without this the button
@@ -96,20 +114,30 @@ export function InstallPrompt({
   useEffect(() => {
     // Detection touches navigator/window, so it runs after mount to
     // keep server and first client render identical (both render null).
+    if (isStandaloneDisplay()) {
+      setInstalled(true);
+      return;
+    }
+    setDeferred(pendingInstallEvent);
     setIosMode(detectIosMode());
 
     function onBeforeInstall(event: Event) {
+      if (pendingInstallEvent) return;
       event.preventDefault();
-      setDeferred(event as BeforeInstallPromptEvent);
+      publishInstallEvent(event as BeforeInstallPromptEvent);
     }
     function onInstalled() {
-      setDeferred(null);
+      publishInstallEvent(null);
+      setInstalled(true);
       setIosMode(null);
       setOpen(false);
     }
+    const onInstallEventAvailable = (event: BeforeInstallPromptEvent | null) => setDeferred(event);
+    installSubscribers.add(onInstallEventAvailable);
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      installSubscribers.delete(onInstallEventAvailable);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -134,7 +162,7 @@ export function InstallPrompt({
     };
   }, [open]);
 
-  if (!deferred && !iosMode) return null;
+  if (installed || (!deferred && !iosMode)) return null;
 
   async function onClick() {
     if (pending) return;
@@ -144,11 +172,18 @@ export function InstallPrompt({
       setPending(true);
       try {
         await deferred.prompt();
+        const choice = await deferred.userChoice;
+        if (choice.outcome === "accepted") {
+          publishInstallEvent(null);
+          setInstalled(true);
+          setIosMode(null);
+        }
       } catch {
         // prompt() rejects if the event was already used; nothing to do.
       } finally {
         // The event can only be used once, whatever the user chose.
         setDeferred(null);
+        if (pendingInstallEvent === deferred) publishInstallEvent(null);
         setPending(false);
       }
       return;
