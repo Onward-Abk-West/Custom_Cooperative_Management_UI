@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
 import { Money } from "@/components/money/MoneyPopup";
 import { Avatar } from "./Avatar";
 import { MemberCard } from "./MemberCard";
@@ -122,7 +121,10 @@ function RecordCard({
         {canExpand ? (
           <button
             type="button"
-            onClick={onTap}
+            onClick={(event) => {
+              event.stopPropagation();
+              onTap();
+            }}
             aria-expanded={expanded}
             aria-controls={panelId}
             className="flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 text-[11px] font-semibold text-white outline-none transition hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white/70"
@@ -268,8 +270,6 @@ export function MemberRecordsViewer({
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(0);
-  const pointerStart = useRef<{ x: number; y: number } | null>(null);
-  const suppressCardClickUntil = useRef(0);
   // While a programmatic scroll (arrows / dots) is running,
   // ignore scroll events so the selection doesn't flicker through every
   // card on the way.
@@ -314,48 +314,6 @@ export function MemberRecordsViewer({
     },
     [groups, step]
   );
-
-  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    // Let touch pointers keep the browser's native horizontal scrolling. A
-    // captured touch pointer can cancel/retarget the scroll gesture in mobile
-    // Chrome, so pointer capture is only needed for mouse/pen gestures.
-    pointerStart.current = { x: event.clientX, y: event.clientY };
-    if (event.pointerType !== "touch") {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    }
-  }
-
-  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
-    const start = pointerStart.current;
-    pointerStart.current = null;
-    if (!start) return;
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    const deltaX = event.clientX - start.x;
-    const deltaY = event.clientY - start.y;
-    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
-    suppressCardClickUntil.current = Date.now() + 500;
-    goTo(active + (deltaX < 0 ? 1 : -1));
-  }
-
-  function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
-    const touch = event.touches[0];
-    if (!touch) return;
-    pointerStart.current = { x: touch.clientX, y: touch.clientY };
-  }
-
-  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
-    const start = pointerStart.current;
-    pointerStart.current = null;
-    const touch = event.changedTouches[0];
-    if (!start || !touch) return;
-    const deltaX = touch.clientX - start.x;
-    const deltaY = touch.clientY - start.y;
-    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
-    suppressCardClickUntil.current = Date.now() + 500;
-    goTo(activeRef.current + (deltaX < 0 ? 1 : -1));
-  }
 
   const scopeGroup = scope.kind === "all" ? undefined : groups.find((g) => g.id === scope.id);
   const scopeCategory = scope.kind === "category" ? scope.category : null;
@@ -413,22 +371,6 @@ export function MemberRecordsViewer({
             <div
               ref={trackRef}
               onScroll={handleScroll}
-              onPointerDown={handlePointerDown}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={() => {
-                pointerStart.current = null;
-              }}
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              onTouchCancel={() => {
-                pointerStart.current = null;
-              }}
-              onClickCapture={(event) => {
-                if (Date.now() < suppressCardClickUntil.current) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }
-              }}
               role="region"
               aria-label="Financial records — swipe to see the next one"
               tabIndex={0}
@@ -454,7 +396,6 @@ export function MemberRecordsViewer({
                   expanded={expandedIds.includes(g.id)}
                   selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
                   onTap={() => {
-                    if (Date.now() < suppressCardClickUntil.current) return;
                     const isSelected = scope.kind !== "all" && scope.id === g.id;
                     if (!isSelected) goTo(i, { expand: true });
                     else toggleExpanded(g.id);
