@@ -75,6 +75,7 @@ function RecordCard({
   onTap: () => void;
   onSelectCategory: (category: FinancialCategory | null) => void;
 }) {
+  const canExpand = group.categories.length > 0;
   const multi = group.categories.length > 1;
   const entryCount = groupEntryCount(group);
   const last = lastEntryDate(group.categories.flatMap((c) => c.entries.map((e) => e.date)));
@@ -117,7 +118,7 @@ function RecordCard({
           <Avatar pictureUrl={holderPictureUrl} name={holder} size="sm" onDark />
           <span className="min-w-0 truncate font-semibold text-white">{holder}</span>
         </span>
-        {multi ? (
+        {canExpand ? (
           <button
             type="button"
             onClick={onTap}
@@ -125,7 +126,7 @@ function RecordCard({
             aria-controls={panelId}
             className="flex shrink-0 items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 text-[11px] font-semibold text-white outline-none transition hover:bg-white/30 focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            {expanded ? "Hide" : "Show"} records
+            {expanded ? "Hide" : "Show"} details
             <ChevronRightIcon
               className={`h-3.5 w-3.5 transition-transform duration-300 ${
                 expanded ? "-rotate-90" : "rotate-90"
@@ -140,7 +141,7 @@ function RecordCard({
         )}
       </div>
 
-      {multi ? (
+      {canExpand ? (
         <div
           id={panelId}
           // Rows are only focusable / readable while the card is open.
@@ -195,7 +196,7 @@ const DATE_INPUT_CLASS =
   "w-full rounded-xl border border-brand-line bg-surface-card px-3 py-2 text-sm text-brand-ink outline-none transition focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/30";
 
 /**
- * A member's financial records: a drop-down to pick a record, the cards
+ * A member's financial records: the cards
  * (a swipeable row on phones, a grid from `md` up, each expandable into
  * its categories), and the transactions list underneath. The list covers
  * everything by default and narrows to a card or one category when one
@@ -338,24 +339,6 @@ export function MemberRecordsViewer({
 
   const scopeLabel = scopeCategory ?? scopeGroup?.label ?? "All records";
   const title = mixed ? "Transactions" : `${scopeLabel} transactions`;
-  const selectValue =
-    scope.kind === "all" ? "all" : scope.kind === "group" ? `g:${scope.id}` : `c:${scope.category}`;
-
-  function handleSelect(value: string) {
-    if (value === "all") {
-      setScope({ kind: "all" });
-      return;
-    }
-    const sep = value.indexOf(":");
-    const kind = value.slice(0, sep);
-    const rest = value.slice(sep + 1);
-    if (kind === "g") {
-      goTo(groups.findIndex((g) => g.id === rest));
-    } else {
-      const idx = groups.findIndex((g) => g.categories.some((c) => c.category === rest));
-      goTo(idx, { category: rest as FinancialCategory, expand: true });
-    }
-  }
 
   function toggleExpanded(id: RecordGroupId) {
     setExpandedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
@@ -375,37 +358,6 @@ export function MemberRecordsViewer({
         </div>
       ) : (
         <>
-          <label className="flex flex-col gap-1.5 md:max-w-sm">
-            <span className="text-xs font-bold uppercase tracking-wide text-label">
-              Financial record
-            </span>
-            <select
-              value={selectValue}
-              onChange={(e) => handleSelect(e.target.value)}
-              className="w-full rounded-2xl border border-brand-line bg-surface-card px-4 py-3 text-sm font-semibold text-brand-ink outline-none transition focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/30"
-            >
-              <option value="all">All records</option>
-              {groups.map((g) =>
-                g.categories.length > 1 ? (
-                  <optgroup key={g.id} label={g.label}>
-                    <option value={`g:${g.id}`}>
-                      {g.id === "other" ? "All other records" : `All ${g.label.toLowerCase()}`}
-                    </option>
-                    {g.categories.map((c) => (
-                      <option key={c.category} value={`c:${c.category}`}>
-                        {c.category}
-                      </option>
-                    ))}
-                  </optgroup>
-                ) : (
-                  <option key={g.id} value={`g:${g.id}`}>
-                    {g.categories[0].category}
-                  </option>
-                )
-              )}
-            </select>
-          </label>
-
           <div className="min-w-0">
             {groups.length > 1 ? (
               <p className="mb-2 flex items-center justify-end gap-1 text-xs font-semibold text-brand-ink/60 md:hidden">
@@ -442,8 +394,8 @@ export function MemberRecordsViewer({
                   selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
                   onTap={() => {
                     const isSelected = scope.kind !== "all" && scope.id === g.id;
-                    if (!isSelected) goTo(i, { expand: g.categories.length > 1 });
-                    else if (g.categories.length > 1) toggleExpanded(g.id);
+                    if (!isSelected) goTo(i, { expand: true });
+                    else toggleExpanded(g.id);
                   }}
                   onSelectCategory={(category) =>
                     category ? goTo(i, { category }) : goTo(i)
