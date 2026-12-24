@@ -388,7 +388,7 @@ export function MemberRecordsViewer({
         </div>
       ) : (
         <>
-          <div className="min-w-0">
+          <div className="relative min-w-0">
             {groups.length > 1 ? (
               <p className="mb-2 flex items-center justify-end gap-1 text-xs font-semibold text-brand-ink/60 md:hidden">
                 Swipe for more cards
@@ -441,6 +441,15 @@ export function MemberRecordsViewer({
                   />
                 ))}
               </div>
+              {groups.length > 1 ? (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-black/35 px-2 py-1 text-white shadow-sm md:hidden"
+                >
+                  <ChevronRightIcon className="h-4 w-4 animate-pulse" />
+                  <ChevronRightIcon className="-ml-2 h-4 w-4 opacity-60" />
+                </span>
+              ) : null}
             </div>
 
             <div className="mt-3 flex items-center justify-center gap-3 md:hidden">
