@@ -270,6 +270,22 @@ html {
   box-sizing: border-box;
 }
 
+/* Keep the row identity visible while a wide table is swiped on a phone.
+   The first column is the member/name column on the operational tables;
+   keeping it sticky also preserves context on date-led audit tables. */
+.table-sticky-first :is(th:first-child, td:first-child) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--surface-card);
+  box-shadow: 1px 0 0 var(--brand-line);
+}
+
+.table-sticky-first th:first-child {
+  z-index: 2;
+  background-color: var(--table-head-bg);
+}
+
 /* Keep installed iOS content clear of the notch and home indicator. */
 .app-safe-area {
   padding-top: env(safe-area-inset-top, 0px);

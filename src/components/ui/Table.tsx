@@ -19,7 +19,7 @@ export function Table({
   ...props
 }: HTMLAttributes<HTMLTableElement> & { borderless?: boolean }) {
   return (
-    <div className={`min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl ${borderless ? "bg-surface-card" : "border border-brand-line bg-surface-card"}`}>
+    <div className={`table-sticky-first min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl ${borderless ? "bg-surface-card" : "border border-brand-line bg-surface-card"}`}>
       <table
         className={`w-full max-w-none border-collapse text-left text-sm ${className}`}
         {...props}

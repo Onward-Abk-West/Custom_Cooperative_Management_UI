@@ -429,7 +429,7 @@ export function MemberRecordsViewer({
                   goTo(active - 1);
                 }
               }}
-              className="-mx-4 flex min-w-0 snap-x snap-mandatory scroll-pl-4 items-start gap-3 overflow-x-auto scroll-smooth px-4 pb-1 outline-none [scrollbar-width:none] md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
+              className="flex min-w-0 w-full snap-x snap-mandatory snap-always scroll-pl-0 items-start gap-3 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 outline-none touch-pan-x [scrollbar-width:none] md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
             >
               {groups.map((g, i) => (
                 <RecordCard
