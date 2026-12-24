@@ -10,13 +10,15 @@ import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
 import { showError, showSuccess } from "@/lib/feedback";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 export default function MonthlyImportSchedulePage() {
   const [role, setRole] = useState<Role | null>(null);
   const [ownSocietyId, setOwnSocietyId] = useState("");
   const { societyId: selectedSocietyId } = useSociety();
   const societyId = isSuperadmin(role ?? "member") ? selectedSocietyId : ownSocietyId;
-  const canConfigure = !!role && (role === "supervisor" || role === "admin" || isSuperadmin(role));
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
+  const canConfigure = isSuperadmin(role ?? "member") || permissions.hasPermission("society.settings.update");
   const { schedule, refresh, loading } = useMonthlyImportSchedule(societyId, canConfigure);
   const [windowStartDay, setWindowStartDay] = useState("1");
   const [windowEndDay, setWindowEndDay] = useState("7");

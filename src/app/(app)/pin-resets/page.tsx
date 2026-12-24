@@ -15,6 +15,9 @@ import { usePageSize } from "@/lib/use-page-size";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 import { ApiError } from "@/lib/api-client";
 import { PIN_RESETS_CHANGED_EVENT } from "@/lib/use-pending-pin-resets";
+import { useSessionInfo } from "@/lib/use-session-info";
+import { isSuperadmin } from "@/lib/roles";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import {
   listPendingPinResets,
   approvePinReset,
@@ -44,6 +47,11 @@ interface ApprovedCredential {
 }
 
 export default function PinResetsPage() {
+  const { session, ready } = useSessionInfo();
+  const permissions = useSocietyPermissions(session?.societyId ?? "", ready);
+  const allowed = Boolean(session && (isSuperadmin(session.role) || permissions.hasPermission("pin-resets.view")));
+  const canApprove = Boolean(session && (isSuperadmin(session.role) || permissions.hasPermission("pin-resets.approve")));
+  const canReject = Boolean(session && (isSuperadmin(session.role) || permissions.hasPermission("pin-resets.reject")));
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = usePageSize(DEFAULT_PAGE_SIZE);
   const [items, setItems] = useState<PinResetRequestData[]>([]);
@@ -56,6 +64,7 @@ export default function PinResetsPage() {
   const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
+    if (!allowed) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -84,7 +93,7 @@ export default function PinResetsPage() {
     return () => {
       cancelled = true;
     };
-  }, [pageNumber, pageSize, showHistory]);
+  }, [allowed, pageNumber, pageSize, showHistory]);
 
   async function handleApprove(request: PinResetRequestData) {
     if (!await confirmAction("Approve this PIN reset?", "The member will need to use a one-time reset credential and choose a new PIN.", "Approve reset")) return;
@@ -133,6 +142,9 @@ export default function PinResetsPage() {
       setError(message); await showError("Request not rejected", message);
     } finally { setApprovingId(null); }
   }
+
+  if (!ready || permissions.loading) return <p className="text-sm text-brand-ink/60">Loading permissions…</p>;
+  if (!allowed) return <p role="alert" className="rounded-2xl border border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">You do not have permission to manage PIN reset requests.</p>;
 
   return (
     <div className="flex flex-col gap-6">
@@ -205,10 +217,10 @@ export default function PinResetsPage() {
                   {!showHistory && <><Button
                     type="button"
                     onClick={() => handleApprove(request)}
-                    disabled={approvingId === request.id}
+                    disabled={!canApprove || approvingId === request.id}
                   >
                     {approvingId === request.id ? "Approving…" : "Approve"}
-                  </Button> <Button type="button" variant="outline" onClick={() => handleReject(request)} disabled={approvingId === request.id}>Reject</Button></>}
+                  </Button> <Button type="button" variant="outline" onClick={() => handleReject(request)} disabled={!canReject || approvingId === request.id}>Reject</Button></>}
                 </TableCell>
               </TableRow>
             ))}

@@ -27,6 +27,7 @@ import { confirmAction, showError, showSuccess } from "@/lib/feedback";
 import { listLoans, recordLoanRepayment, type LoanItem } from "@/lib/api/loans";
 import { getFinancialSummary } from "@/lib/api/financial-summary";
 import { getLoanBalanceSettings } from "@/lib/api/loan-balance-settings";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 const SHARES_CATEGORIES: FinancialCategory[] = ["Shares"];
 const SAVINGS_CATEGORIES: FinancialCategory[] = ["Savings", "Car Loan Savings", "B. Loan Savings", "Okada Loan Savings", "Special Savings", "Land Savings"];
@@ -39,7 +40,9 @@ export default function FinancialRecordsPage() {
   const { session } = useSessionInfo();
   const role = session?.role ?? null;
   const ownSocietyId = session?.societyId ?? "";
-  const { schedule, duePeriods } = useMonthlyImportSchedule(ownSocietyId, role === "admin");
+  const permissions = useSocietyPermissions(ownSocietyId, role === "admin" || role === "supervisor" || role === "president");
+  const canCreate = role === "developer_superadmin" || ((role === "admin" || role === "supervisor" || role === "president") && permissions.hasPermission("financial.transactions.create"));
+  const { schedule, duePeriods } = useMonthlyImportSchedule(ownSocietyId, role === "admin" && permissions.hasPermission("financial.import"));
 
 
   if (!role) {
@@ -55,7 +58,7 @@ export default function FinancialRecordsPage() {
         </p>
       </div>
 
-      {role === "admin" && ownSocietyId && (
+      {role === "admin" && ownSocietyId && permissions.hasPermission("financial.import") && (
         <section className="max-w-3xl overflow-hidden rounded-xl border border-brand-line bg-surface-card">
           {duePeriods.length > 0 && (
             <div className="monthly-import-marquee border-b border-brand-gold/30 bg-brand-gold/15 px-3 py-2 text-xs font-semibold text-brand-ink" role="status" aria-live="polite">
@@ -87,7 +90,7 @@ export default function FinancialRecordsPage() {
         </section>
       )}
 
-      {role === "admin" &&
+      {canCreate && role !== "developer_superadmin" &&
         (ownSocietyId ? (
           <AdminTransactionCard societyId={ownSocietyId} />
         ) : (
@@ -96,9 +99,9 @@ export default function FinancialRecordsPage() {
           </div>
         ))}
 
-      {role === "developer_superadmin" && <DeveloperTransactionSection />}
+      {role === "developer_superadmin" && canCreate && <DeveloperTransactionSection />}
 
-      {role !== "admin" && role !== "developer_superadmin" && (
+      {!canCreate && (
         <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
           There is no financial-transactions action available for your role yet.
         </div>

@@ -22,6 +22,7 @@ import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { useMonthlyImportSchedule } from "@/lib/use-monthly-import-schedule";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 function saveDownload(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -67,7 +68,9 @@ export default function MonthlyImportPage() {
   const [ownSocietyId, setOwnSocietyId] = useState("");
   const { societyId: selectedSocietyId } = useSociety();
   const societyId = isSuperadmin(role ?? "member") ? selectedSocietyId : ownSocietyId;
-  const { schedule } = useMonthlyImportSchedule(societyId, !!role && (role === "admin" || isSuperadmin(role)));
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
+  const canImportPermission = isSuperadmin(role ?? "member") || (role === "admin" && permissions.hasPermission("financial.import"));
+  const { schedule } = useMonthlyImportSchedule(societyId, canImportPermission);
   const [file, setFile] = useState<File | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -165,7 +168,7 @@ export default function MonthlyImportPage() {
   }
 
   if (!role) return <p className="text-sm text-brand-ink/60">Loading…</p>;
-  if (!isSuperadmin(role) && role !== "admin") {
+  if (!canImportPermission) {
     return <p className="text-sm text-brand-ink/60">Monthly financial imports are not available for your role.</p>;
   }
   if (!societyId) {

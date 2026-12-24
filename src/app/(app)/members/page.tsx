@@ -80,7 +80,7 @@ export default function MembersPage() {
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <MemberFilterBox value={filterText} onChange={setFilterText} />
-          {societyId && (role === "developer_superadmin" || permissions.hasPermission("members.manage")) && <Button type="button" onClick={() => setCreateOpen(true)}>+ Create Member</Button>}
+          {societyId && (role === "developer_superadmin" || permissions.hasPermission("members.create")) && <Button type="button" onClick={() => setCreateOpen(true)}>+ Create Member</Button>}
         </div>
       </div>
 
@@ -95,7 +95,7 @@ export default function MembersPage() {
       )}
 
       {createOpen && <MemberCreationDialog title="Create member" onClose={() => setCreateOpen(false)}>
-        {role !== "developer_superadmin" && societyId && permissions.hasPermission("members.manage")
+        {role !== "developer_superadmin" && societyId && permissions.hasPermission("members.create")
           ? <SupervisorCreateMemberCard societyId={societyId} onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />
           : role === "developer_superadmin" && societyId
             ? <DeveloperCreateMemberCard societyId={societyId} onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />

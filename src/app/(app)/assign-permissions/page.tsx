@@ -6,6 +6,7 @@ import { getSocietyRolePermissionAssignment, replaceSocietyRolePermissionAssignm
 import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import { Button } from "@/components/ui/Button";
 
 const ASSIGNABLE_ROLES = ["Supervisor", "President", "Admin"] as const;
@@ -21,8 +22,13 @@ export default function AssignPermissionsPage() {
     setOwnSocietyId(session?.societyId ?? "");
   }, []);
 
+  const societyId = role && isSuperadmin(role) ? switchedSocietyId : ownSocietyId;
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
+
   if (!role) return <p className="text-sm text-brand-ink/60">Loading…</p>;
-  const societyId = isSuperadmin(role) ? switchedSocietyId : ownSocietyId;
+  if (!isSuperadmin(role) && !permissions.hasPermission("roles.assign")) {
+    return <p className="text-sm text-brand-ink/60">You do not have permission to assign role permissions.</p>;
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,7 +91,7 @@ function RolePermissionPanel({ societyId }: { societyId: string }) {
       {loading ? <p className="mt-5 text-sm text-brand-ink/60">Loading {selectedRole} permissions…</p> : assignment ? <>
         <div className="mt-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-heading text-xl font-semibold text-heading">{selectedRole} permissions</h2><p className="text-sm text-brand-ink/60">These permissions apply to every person holding this role in the selected society.</p></div><Button type="button" disabled={saving} onClick={save}>{saving ? "Saving…" : "Save permissions"}</Button></div>
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-status-bad">{error}</p>}{notice && <p className="mt-3 text-sm text-brand-green">{notice}</p>}
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">{assignment.availablePermissions.map((permission) => { const checked = selectedKeys.includes(permission.key); return <label key={permission.key} className={`rounded-xl border border-brand-line p-3 ${permission.superadminOnly ? "opacity-60" : ""}`}><span className="flex items-start gap-3"><input type="checkbox" checked={permission.superadminOnly ? false : checked} disabled={permission.superadminOnly || saving} onChange={(event) => toggle(permission.key, event.target.checked)} className="mt-1 accent-brand-green" /><span><span className="block font-medium">{permission.label}{permission.superadminOnly && <span className="ml-2 rounded-full bg-brand-line/30 px-2 py-0.5 text-[10px] uppercase">Superadmin only</span>}</span><span className="mt-1 block text-xs text-brand-ink/60">{permission.description}</span></span></span></label>; })}</div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">{assignment.availablePermissions.map((permission) => { const checked = selectedKeys.includes(permission.key); const locked = permission.superadminOnly || !permission.assignable; return <label key={permission.key} className={`rounded-xl border border-brand-line p-3 ${locked ? "opacity-60" : ""}`}><span className="flex items-start gap-3"><input type="checkbox" checked={locked ? false : checked} disabled={locked || saving} onChange={(event) => toggle(permission.key, event.target.checked)} className="mt-1 accent-brand-green" /><span><span className="block font-medium">{permission.label}{permission.superadminOnly && <span className="ml-2 rounded-full bg-brand-line/30 px-2 py-0.5 text-[10px] uppercase">System only</span>}{!permission.assignable && !permission.superadminOnly && <span className="ml-2 rounded-full bg-brand-line/30 px-2 py-0.5 text-[10px] uppercase">Not assignable</span>}</span><span className="mt-1 block text-xs text-brand-ink/60">{permission.description}</span></span></span></label>; })}</div>
       </> : null}
     </section>
   );

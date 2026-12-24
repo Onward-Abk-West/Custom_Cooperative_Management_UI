@@ -25,6 +25,7 @@ import { effectiveRole, logout, readSessionInfo } from "@/lib/session";
 import { LoanBalanceConfiguration } from "@/components/dashboard/LoanBalanceConfiguration";
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 /** One tappable / informational row inside a settings card. */
 function SettingsRow({
@@ -235,7 +236,8 @@ export default function SettingsPage() {
 }
 
 function StaffSettings({ role, societyId }: { role: Role; societyId: string }) {
-  const canConfigure = role === "supervisor" || isSuperadmin(role);
+  const permissions = useSocietyPermissions(societyId, Boolean(societyId));
+  const canConfigure = isSuperadmin(role) || permissions.hasPermission("financial.categories.configure");
   const canEditOwnProfile = role === "supervisor" || role === "president" || role === "admin";
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof getMyProfile>>["data"]>(null);
 

@@ -11,6 +11,7 @@ import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { usePageSize } from "@/lib/use-page-size";
 import { showError, showSuccess } from "@/lib/feedback";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 const TYPES: Array<{ value: ReportType; label: string }> = [
   { value: "Transactions", label: "Transaction report" },
@@ -33,6 +34,7 @@ export default function ReportsPage() {
   const [role, setRole] = useState<Role | null>(null);
   const [ownSocietyId, setOwnSocietyId] = useState("");
   const societyId = role && isSuperadmin(role) ? selectedSociety : ownSocietyId;
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
   const [draft, setDraft] = useState({ type: "Transactions" as ReportType, startDate: "", endDate: "", category: "", includeDetails: true });
   const [sections, setSections] = useState<string[]>(ACTIVITY_SECTIONS);
   const [active, setActive] = useState<Omit<ReportQuery, "pageNumber" | "pageSize"> | null>(null);
@@ -61,7 +63,7 @@ export default function ReportsPage() {
     return () => { cancelled = true; };
   }, [role, societyId, active, pageNumber, pageSize]);
 
-  const canView = role && (isSuperadmin(role) || ["admin", "supervisor", "president"].includes(role));
+  const canView = role && (isSuperadmin(role) || permissions.hasPermission("reports.view"));
   const query = useMemo(() => active ? { ...active, pageNumber, pageSize } : null, [active, pageNumber, pageSize]);
 
   if (!role) return <p className="text-sm text-brand-ink/60">Loading…</p>;

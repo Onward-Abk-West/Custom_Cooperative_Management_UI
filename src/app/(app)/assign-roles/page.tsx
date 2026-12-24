@@ -29,6 +29,7 @@ import {
 import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import { confirmAction } from "@/lib/feedback";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
@@ -98,11 +99,16 @@ export default function AssignRolesPage() {
     setOwnSocietyId(info?.societyId ?? "");
   }, []);
 
+  const societyId = role && isSuperadmin(role) ? switchedSocietyId : ownSocietyId;
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
+
   if (!role) {
     return <p className="text-sm text-brand-ink/60">Loading…</p>;
   }
 
-  const societyId = isSuperadmin(role) ? switchedSocietyId : ownSocietyId;
+  if (!isSuperadmin(role) && !permissions.hasPermission("roles.assign")) {
+    return <p className="text-sm text-brand-ink/60">You do not have permission to assign society roles.</p>;
+  }
 
   return (
     <div className="flex flex-col gap-6">

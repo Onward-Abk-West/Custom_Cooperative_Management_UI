@@ -11,8 +11,9 @@ import { canManageLoans, createLoan, disburseLoan, getLoanDocument, listLoans, l
 import { readSessionInfo } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { usePageSize } from "@/lib/use-page-size";
-import type { Role } from "@/lib/roles";
+import { isSuperadmin, type Role } from "@/lib/roles";
 import { confirmAction, showError, showSuccess } from "@/lib/feedback";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 const PAGE_SIZE = 25;
 const STATUSES: Array<LoanStatus | ""> = ["", "Pending", "Approved", "Disbursed", "Paid"];
@@ -52,6 +53,7 @@ export default function LoansPage() {
   const [approvedAmount, setApprovedAmount] = useState("");
   const [approvedOn, setApprovedOn] = useState(today());
   const societyId = role === "developer_superadmin" || role === "onward_superadmin" ? selectedSociety : ownSocietyId;
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
 
   useEffect(() => {
     const session = readSessionInfo();
@@ -87,12 +89,15 @@ export default function LoansPage() {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [role, societyId, memberSearch]);
 
-  const canManage = role ? canManageLoans(role) : false;
+  const canCreateLoan = role ? (isSuperadmin(role) || permissions.hasPermission("loans.create")) : false;
+  const canDisburseLoan = role ? (isSuperadmin(role) || permissions.hasPermission("loans.disburse")) : false;
+  const canRepayLoan = role ? (isSuperadmin(role) || permissions.hasPermission("loans.repay")) : false;
+  const canView = role === "member" || isSuperadmin(role ?? "member") || permissions.hasPermission("loans.view");
   const isMember = role === "member";
   const refresh = useCallback(() => setReload((v) => v + 1), []);
 
   if (!role) return <p className="text-sm text-brand-ink/60">Loading…</p>;
-  if (!canManage && !isMember) return <p className="text-sm text-brand-ink/60">Loan records are not available for your role.</p>;
+  if (!canView) return <p className="text-sm text-brand-ink/60">Loan records are not available for your role.</p>;
   if (!societyId) return <p className="rounded-2xl border border-dashed border-brand-line p-6 text-sm text-brand-ink/60">Choose a society from the sidebar to view its loan records.</p>;
 
   function applyFilters(event: FormEvent) { event.preventDefault(); setFilters({ ...draft }); setPageNumber(1); }
@@ -100,7 +105,7 @@ export default function LoansPage() {
   return <main className="flex min-w-0 flex-col gap-5">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="font-heading text-2xl font-bold text-heading">{isMember ? "My Loans" : "Loans"}</h1><p className="mt-1 max-w-2xl text-sm text-brand-ink/60">{isMember ? "View your loan balances, repayments, and status." : "Track approved loans, disbursements, repayments, outstanding balances, and signed forms."}</p></div>
-      {canManage && <button type="button" onClick={() => setCreateOpen(true)} className="rounded-full bg-brand-green px-5 py-2.5 text-sm font-semibold text-brand-cream transition hover:brightness-110">+ Loan Entry</button>}
+      {canCreateLoan && <button type="button" onClick={() => setCreateOpen(true)} className="rounded-full bg-brand-green px-5 py-2.5 text-sm font-semibold text-brand-cream transition hover:brightness-110">+ Loan Entry</button>}
     </header>
 
     <form onSubmit={applyFilters} className="grid grid-cols-1 gap-3 rounded-2xl bg-surface-card p-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -113,10 +118,10 @@ export default function LoansPage() {
 
     {error && <p role="alert" className="rounded-xl bg-status-bad/10 p-3 text-sm text-status-bad">{error}</p>}
     {loading ? <div className="animate-pulse rounded-2xl bg-surface-card p-7 text-sm text-brand-ink/60">Loading loans…</div> : rows.length === 0 ? <div className="rounded-2xl border border-dashed border-brand-line p-8 text-center text-sm text-brand-ink/60">No loans match these filters.</div> :
-      <div className="overflow-x-auto rounded-2xl bg-surface-card p-2"><Table className="min-w-[900px]"><TableHead className="border-b border-brand-line/70 bg-transparent"><TableRow>{!isMember && <TableHeaderCell>Member</TableHeaderCell>}<TableHeaderCell>Request date</TableHeaderCell><TableHeaderCell>Loan type</TableHeaderCell><TableHeaderCell>Requested</TableHeaderCell><TableHeaderCell>Tenor</TableHeaderCell><TableHeaderCell>Approved amount</TableHeaderCell><TableHeaderCell>Repaid</TableHeaderCell><TableHeaderCell>Outstanding</TableHeaderCell><TableHeaderCell>Status</TableHeaderCell><TableHeaderCell>{isMember ? "Details" : "Actions"}</TableHeaderCell></TableRow></TableHead><TableBody>{rows.map((loan) => <TableRow key={loan.id}>{!isMember && <TableCell><span className="font-medium">{loan.memberName}</span>{loan.membershipNumber && <span className="block text-xs text-brand-ink/50"><MembershipNumber value={loan.membershipNumber} /></span>}</TableCell>}<TableCell className="whitespace-nowrap">{loan.approvalDate}</TableCell><TableCell>{loan.loanType ? LOAN_TYPES[loan.loanType] : "—"}</TableCell><TableCell><Money value={loan.requestedAmount ?? loan.principalAmount} /></TableCell><TableCell>{loan.tenorMonths ? `${loan.tenorMonths} months` : "—"}</TableCell><TableCell>{loan.status === "Pending" ? "Pending" : <Money value={loan.principalAmount} />}</TableCell><TableCell><Money value={loan.totalRepaid} /></TableCell><TableCell className="font-semibold"><Money value={loan.outstandingBalance} /></TableCell><TableCell><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${loan.status === "Paid" ? "bg-status-good/15 text-status-good" : loan.status === "Disbursed" ? "bg-brand-green/15 text-brand-green-deep" : "bg-brand-gold/20 text-brand-gold-dark"}`}>{loan.status}</span></TableCell><TableCell><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setSelected(loan)} className="font-semibold text-brand-green-deep hover:underline">Details</button>{canManage && (loan.status === "Pending" || loan.status === "Approved") && <button type="button" disabled={disbursingId === loan.id} onClick={() => void handleDisburse(loan)} className="font-semibold text-brand-green-deep hover:underline disabled:opacity-50">{disbursingId === loan.id ? "Disbursing…" : "Disburse"}</button>}{canManage && loan.status === "Disbursed" && loan.outstandingBalance > 0 && <button type="button" onClick={() => setRepayLoan(loan)} className="font-semibold text-brand-green-deep hover:underline">Record repayment</button>}</div></TableCell></TableRow>)}</TableBody></Table></div>}
+      <div className="overflow-x-auto rounded-2xl bg-surface-card p-2"><Table className="min-w-[900px]"><TableHead className="border-b border-brand-line/70 bg-transparent"><TableRow>{!isMember && <TableHeaderCell>Member</TableHeaderCell>}<TableHeaderCell>Request date</TableHeaderCell><TableHeaderCell>Loan type</TableHeaderCell><TableHeaderCell>Requested</TableHeaderCell><TableHeaderCell>Tenor</TableHeaderCell><TableHeaderCell>Approved amount</TableHeaderCell><TableHeaderCell>Repaid</TableHeaderCell><TableHeaderCell>Outstanding</TableHeaderCell><TableHeaderCell>Status</TableHeaderCell><TableHeaderCell>{isMember ? "Details" : "Actions"}</TableHeaderCell></TableRow></TableHead><TableBody>{rows.map((loan) => <TableRow key={loan.id}>{!isMember && <TableCell><span className="font-medium">{loan.memberName}</span>{loan.membershipNumber && <span className="block text-xs text-brand-ink/50"><MembershipNumber value={loan.membershipNumber} /></span>}</TableCell>}<TableCell className="whitespace-nowrap">{loan.approvalDate}</TableCell><TableCell>{loan.loanType ? LOAN_TYPES[loan.loanType] : "—"}</TableCell><TableCell><Money value={loan.requestedAmount ?? loan.principalAmount} /></TableCell><TableCell>{loan.tenorMonths ? `${loan.tenorMonths} months` : "—"}</TableCell><TableCell>{loan.status === "Pending" ? "Pending" : <Money value={loan.principalAmount} />}</TableCell><TableCell><Money value={loan.totalRepaid} /></TableCell><TableCell className="font-semibold"><Money value={loan.outstandingBalance} /></TableCell><TableCell><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${loan.status === "Paid" ? "bg-status-good/15 text-status-good" : loan.status === "Disbursed" ? "bg-brand-green/15 text-brand-green-deep" : "bg-brand-gold/20 text-brand-gold-dark"}`}>{loan.status}</span></TableCell><TableCell><div className="flex flex-wrap gap-2"><button type="button" onClick={() => setSelected(loan)} className="font-semibold text-brand-green-deep hover:underline">Details</button>{canDisburseLoan && (loan.status === "Pending" || loan.status === "Approved") && <button type="button" disabled={disbursingId === loan.id} onClick={() => void handleDisburse(loan)} className="font-semibold text-brand-green-deep hover:underline disabled:opacity-50">{disbursingId === loan.id ? "Disbursing…" : "Disburse"}</button>}{canRepayLoan && loan.status === "Disbursed" && loan.outstandingBalance > 0 && <button type="button" onClick={() => setRepayLoan(loan)} className="font-semibold text-brand-green-deep hover:underline">Record repayment</button>}</div></TableCell></TableRow>)}</TableBody></Table></div>}
     {!loading && <Pagination pageNumber={pageNumber} pageSize={pageSize} totalCount={totalCount} totalPages={totalPages} onPageChange={setPageNumber} onPageSizeChange={(size) => { setPageSize(size); setPageNumber(1); }} />}
 
-    {createOpen && canManage && <LoanEntryModal role={role} societyId={societyId} onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); refresh(); }} />}
+    {createOpen && canCreateLoan && <LoanEntryModal role={role} societyId={societyId} onClose={() => setCreateOpen(false)} onCreated={() => { setCreateOpen(false); refresh(); }} />}
     {disburseTarget && <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" role="presentation" onClick={() => setDisburseTarget(null)}>
       <section role="dialog" aria-modal="true" aria-labelledby="disburse-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl bg-surface-card p-6 shadow-2xl">
         <h2 id="disburse-title" className="font-heading text-xl font-bold">Approve and disburse loan</h2>

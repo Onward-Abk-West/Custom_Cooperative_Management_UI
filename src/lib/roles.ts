@@ -80,8 +80,8 @@ export const NAV_ITEMS: NavItem[] = [
     // to a create form for just these two roles.
     roles: ["admin", "developer_superadmin", "supervisor", "president"],
     children: [
-      { label: "Record Entry", href: "/financial-records", roles: ["admin", "developer_superadmin", "supervisor", "president"], permission: "financial.create" },
-      { label: "Transactions", href: "/financial-records/transactions", roles: ["admin", "developer_superadmin", "supervisor", "president"], permission: "financial.view" },
+      { label: "Record Entry", href: "/financial-records", roles: ["admin", "developer_superadmin", "supervisor", "president"], permission: "financial.transactions.create" },
+      { label: "Transactions", href: "/financial-records/transactions", roles: ["admin", "developer_superadmin", "supervisor", "president"], permission: "financial.records.view" },
     ],
   },
   {
@@ -90,8 +90,8 @@ export const NAV_ITEMS: NavItem[] = [
     // Workbook validation/import is available to Admin and superadmins.
     roles: ["admin", "developer_superadmin", "onward_superadmin", "supervisor", "president"],
     children: [
-      { label: "Monthly Import", href: "/monthly-import", iconHref: "/monthly-transaction-import", roles: ["admin", "developer_superadmin", "onward_superadmin", "supervisor", "president"], permission: "financial.import" },
-      { label: "Schedule", href: "/monthly-import/schedule", roles: ["admin", "supervisor", "developer_superadmin", "onward_superadmin", "president"], permission: "society.settings" },
+      { label: "Monthly Import", href: "/monthly-import", iconHref: "/monthly-transaction-import", roles: ["admin", "developer_superadmin", "onward_superadmin"], permission: "financial.import" },
+      { label: "Schedule", href: "/monthly-import/schedule", roles: ["admin", "supervisor", "developer_superadmin", "onward_superadmin", "president"], permission: "society.settings.update" },
     ],
   },
   { label: "Loans", href: "/loans", roles: ["member", "admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"], permission: "loans.view" },
@@ -101,14 +101,14 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/pin-resets",
     // Matches PinResetRequestsController's [Authorize(Roles = ...)] exactly.
     roles: ["supervisor", "president", "developer_superadmin", "onward_superadmin"],
-    permission: "pin-resets.manage",
+    permission: "pin-resets.view",
   },
   {
     label: "Profile Update Requests",
     href: "/profile-requests",
     // Profile correction reviews are restricted to Supervisors.
     roles: ["supervisor"],
-    permission: "profile-requests.manage",
+    permission: "profile-requests.view",
   },
   {
     label: "Assign Roles",
@@ -151,7 +151,7 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { label: "All Members", href: "/members", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"], permission: "members.view" },
       { label: "Member Import", href: "/import", roles: ["developer_superadmin"], permission: "financial.import" },
-      { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"], permission: "profile-requests.manage" },
+        { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"], permission: "profile-requests.view" },
     ],
   },
   {
@@ -172,7 +172,13 @@ export function navItemsForRole(role: Role, permissionKeys?: ReadonlySet<string>
   // Member self-service is scoped by dedicated backend endpoints rather than
   // society officer assignments. Officer and superadmin navigation follows
   // the society permission set returned by the API.
-  const canSee = (item: NavItem) => role === "member" || !item.permission || !permissionKeys || permissionKeys.has(item.permission);
+  const canSee = (item: NavItem) => role === "member" || !item.permission || !permissionKeys ||
+    permissionKeys.has(item.permission) ||
+    (item.permission === "financial.transactions.create" && permissionKeys.has("financial.create")) ||
+    (item.permission === "financial.records.view" && permissionKeys.has("financial.view")) ||
+    (item.permission === "society.settings.update" && permissionKeys.has("society.settings")) ||
+    (item.permission === "pin-resets.view" && permissionKeys.has("pin-resets.manage")) ||
+    (item.permission === "profile-requests.view" && permissionKeys.has("profile-requests.manage"));
   return NAV_ITEMS.filter((item) => (item.roles === "all" || item.roles.includes(role)) && canSee(item))
     .map((item) => ({
       ...item,

@@ -176,7 +176,7 @@ export function Sidebar({
   // allows, so no call is made, and no 403 raised, for anyone else).
   const showsPinResets = items.some((item) => item.href === PIN_RESETS_HREF);
   const { count: pinResetCount } = usePendingPinResetCount(role, societyId, showsPinResets);
-  const showsFinancialRecords = role === "admin" && items.some((item) => item.href === "/financial-records");
+  const showsFinancialRecords = itemsWithPermissions.some((item) => item.href === "/financial-records");
   const { duePeriods: monthlyImportDuePeriods } = useMonthlyImportSchedule(societyId, showsFinancialRecords);
 
   async function handleLogout() {

@@ -9,10 +9,12 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } from "@/components/ui/Table";
 import { listProfileCorrections, PROFILE_ISSUES, profileIssueLabel, type ProfileCorrectionPage } from "@/lib/api/profile-corrections";
 import { useSessionInfo } from "@/lib/use-session-info";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 export default function ProfileCorrectionsPage() {
   const { session, ready } = useSessionInfo();
-  const allowed = session?.roles?.includes("admin") || session?.role === "admin";
+  const permissions = useSocietyPermissions(session?.societyId ?? "", ready);
+  const allowed = permissions.hasPermission("profile-requests.view");
   const [draft, setDraft] = useState<number[]>([]);
   const [issues, setIssues] = useState<number[]>([]);
   const [pageNumber, setPageNumber] = useState(1);

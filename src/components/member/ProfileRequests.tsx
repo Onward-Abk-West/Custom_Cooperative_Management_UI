@@ -9,6 +9,7 @@ import { confirmAction, showSuccess } from "@/lib/feedback";
 import { getMemberProfile, type MemberProfileData } from "@/lib/api/members";
 import { listPendingProfileUpdateRequests, approveProfileUpdateRequest, rejectProfileUpdateRequest, type ProfileUpdateRequestData } from "@/lib/api/profile-update-requests";
 import { useSessionInfo } from "@/lib/use-session-info";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 export default function ProfileRequests() {
   const { session, ready } = useSessionInfo();
@@ -24,7 +25,11 @@ export default function ProfileRequests() {
   const [selected, setSelected] = useState<ProfileUpdateRequestData | null>(null);
   const [current, setCurrent] = useState<MemberProfileData | null>(null);
   const [currentError, setCurrentError] = useState<string | null>(null);
-  const allowed = session?.roles?.includes("supervisor") || session?.role === "supervisor";
+  const permissions = useSocietyPermissions(session?.societyId ?? "", ready);
+  const allowed = Boolean(session && (session.roles?.some((item) => ["supervisor", "president", "admin"].includes(item)) || ["supervisor", "president", "admin"].includes(session.role))) &&
+    permissions.hasPermission("profile-requests.view");
+  const canApprove = permissions.hasPermission("profile-requests.approve");
+  const canReject = permissions.hasPermission("profile-requests.reject");
   useEffect(() => {
     if (!allowed) return;
     let cancelled = false;
@@ -76,7 +81,7 @@ export default function ProfileRequests() {
       <div className="flex items-start justify-between gap-3"><div><h2 id="correction-review" className="font-heading text-lg font-bold text-heading">Review proposed changes</h2><p className="mt-1 text-xs text-brand-ink/55">Request {selected.requestId}</p></div><Button variant="ghost" onClick={() => setSelected(null)} disabled={actingId !== null}>Close</Button></div>
       {currentError ? <p role="alert" className="mt-4 text-sm text-status-bad">{currentError}</p> : !current ? <p role="status" className="mt-4 text-sm text-brand-ink/60">Loading current profile…</p> :
         <div className="mt-4"><Table><TableHead><TableRow><TableHeaderCell>Field</TableHeaderCell><TableHeaderCell>Current</TableHeaderCell><TableHeaderCell>Proposed</TableHeaderCell></TableRow></TableHead><TableBody>{[["Name", current.name, selected.proposedName], ["Email", current.email, selected.proposedEmail], ["Phone", current.phoneNumber, selected.proposedPhoneNumber]].map(([label, before, after]) => <TableRow key={label}><TableCell className="font-semibold">{label}</TableCell><TableCell>{before || "Not recorded"}</TableCell><TableCell className={after ? "font-semibold text-brand-green" : "text-brand-ink/50"}>{after || "Unchanged"}</TableCell></TableRow>)}</TableBody></Table></div>}
-      <div className="mt-4 flex gap-2"><Button disabled={!current || actingId !== null || selected.userId === session?.userId || selected.requestedByUserId === session?.userId} onClick={() => void review(selected, true)}>Approve correction</Button><Button variant="outline" disabled={actingId !== null || selected.userId === session?.userId || selected.requestedByUserId === session?.userId} onClick={() => void review(selected, false)}>Reject</Button></div>
+      <div className="mt-4 flex gap-2"><Button disabled={!canApprove || !current || actingId !== null || selected.userId === session?.userId || selected.requestedByUserId === session?.userId} onClick={() => void review(selected, true)}>Approve correction</Button><Button variant="outline" disabled={!canReject || actingId !== null || selected.userId === session?.userId || selected.requestedByUserId === session?.userId} onClick={() => void review(selected, false)}>Reject</Button></div>
     </section>}
   </div>;
 }

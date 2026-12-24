@@ -18,6 +18,7 @@ import { usePendingPinResetCount } from "@/lib/use-pending-pin-resets";
 import { listFinancialTransactions, type FinancialTransactionListItem } from "@/lib/api/financial-transactions";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
 
 const SAVINGS_CATEGORIES = new Set([
@@ -48,6 +49,7 @@ export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) 
   const [reload, setReload] = useState(0);
   const { societyId: switchedSocietyId } = useSociety();
   const societyId = role && isSuperadmin(role) ? switchedSocietyId : ownSocietyId;
+  const permissions = useSocietyPermissions(societyId, Boolean(role && societyId));
 
   useEffect(() => {
     const info = readSessionInfo();
@@ -56,7 +58,8 @@ export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) 
   }, [roleOverride]);
 
   useEffect(() => {
-    if (!role || !societyId) {
+    if (!role || !societyId || permissions.loading ||
+        (!isSuperadmin(role) && !permissions.hasPermission("financial.records.view"))) {
       setSummary(null);
       setMemberCount(null);
       setError(null);
@@ -104,7 +107,7 @@ export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) 
 
     void loadDashboard();
     return () => { cancelled = true; };
-  }, [role, societyId, reload]);
+  }, [role, societyId, reload, permissions.loading, permissions.permissionKeys.join("|")]);
 
   const totals = useMemo(() => {
     const categories = summary?.categoryTotals ?? [];
@@ -112,10 +115,13 @@ export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) 
       .reduce((total, item) => total + item.totalAmount, 0);
   }, [summary]);
 
-  const canHandlePinResets = role === "supervisor" || role === "president" ||
-    role === "developer_superadmin" || role === "onward_superadmin";
+  const canHandlePinResets = permissions.hasPermission("pin-resets.view");
 
   if (!role) return <p className="text-sm text-brand-ink/60">Loading dashboard…</p>;
+  if (permissions.loading) return <p className="text-sm text-brand-ink/60">Loading dashboard permissions…</p>;
+  if (!isSuperadmin(role) && !permissions.hasPermission("financial.records.view")) {
+    return <p className="text-sm text-brand-ink/60">Your society dashboard is not enabled for your current permissions.</p>;
+  }
   if (!isSuperadmin(role) && !["admin", "supervisor", "president"].includes(role)) {
     return <p className="text-sm text-brand-ink/60">Dashboard data is not available for your role.</p>;
   }

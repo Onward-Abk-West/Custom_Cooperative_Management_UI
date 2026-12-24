@@ -5,6 +5,8 @@ export interface SocietyPermissionDefinition {
   label: string;
   description: string;
   superadminOnly: boolean;
+  assignable: boolean;
+  legacy: boolean;
 }
 
 export interface SocietyPermissionAssignmentData {
