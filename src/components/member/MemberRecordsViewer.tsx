@@ -414,7 +414,7 @@ export function MemberRecordsViewer({
                   goTo(active - 1);
                 }
               }}
-              className="min-w-0 w-full overflow-hidden pb-1 outline-none"
+              className="relative min-w-0 w-full overflow-hidden pb-1 outline-none"
               style={{ touchAction: "pan-y" }}
             >
               <div
