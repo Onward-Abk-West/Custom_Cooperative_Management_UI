@@ -251,10 +251,23 @@
 }
 
 body {
+  min-width: 0;
+  max-width: 100%;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-body), "Segoe UI", Arial, Helvetica, sans-serif;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 /* Keep installed iOS content clear of the notch and home indicator. */

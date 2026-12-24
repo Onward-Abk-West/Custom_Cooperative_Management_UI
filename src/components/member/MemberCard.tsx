@@ -25,9 +25,9 @@ export function MemberCard({
   return (
     <section
       id={id}
-      className={`scroll-mt-24 rounded-3xl border border-brand-line bg-surface-card p-4 ${className}`}
+      className={`min-w-0 max-w-full scroll-mt-24 rounded-3xl border border-brand-line bg-surface-card p-4 ${className}`}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {icon ? (
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-green/15 text-brand-green">
             {icon}
@@ -37,7 +37,7 @@ export function MemberCard({
           <h2 className="font-heading text-base font-bold text-heading">{title}</h2>
           {subtitle ? <p className="text-sm text-brand-ink/60">{subtitle}</p> : null}
         </div>
-        {right}
+        {right ? <div className="max-w-full shrink-0">{right}</div> : null}
       </div>
       {children ? <div className="mt-3">{children}</div> : null}
     </section>
@@ -55,10 +55,10 @@ export function KeyValueRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-brand-line/70 py-3 first:border-t-0">
-      <dt className="shrink-0 text-sm text-brand-ink/60">{label}</dt>
+    <div className="flex min-w-0 flex-col gap-1 border-t border-brand-line/70 py-3 first:border-t-0 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+      <dt className="min-w-0 break-words text-sm text-brand-ink/60">{label}</dt>
       <dd
-        className={`min-w-0 break-words text-right text-sm font-medium text-brand-ink ${
+        className={`min-w-0 max-w-full break-words text-left text-sm font-medium text-brand-ink sm:text-right ${
           mono ? "font-mono" : ""
         }`}
       >

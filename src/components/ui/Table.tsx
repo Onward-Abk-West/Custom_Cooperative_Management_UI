@@ -19,9 +19,9 @@ export function Table({
   ...props
 }: HTMLAttributes<HTMLTableElement> & { borderless?: boolean }) {
   return (
-    <div className={borderless ? "overflow-x-auto rounded-2xl bg-surface-card" : "overflow-x-auto rounded-2xl border border-brand-line bg-surface-card"}>
+    <div className={`min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl ${borderless ? "bg-surface-card" : "border border-brand-line bg-surface-card"}`}>
       <table
-        className={`w-full border-collapse text-left text-sm ${className}`}
+        className={`w-full max-w-none border-collapse text-left text-sm ${className}`}
         {...props}
       />
     </div>
@@ -52,7 +52,7 @@ export function TableHeaderCell({
 }: ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={`px-4 py-3 text-xs font-bold uppercase tracking-wide text-table-head-ink ${className}`}
+      className={`px-4 py-3 align-top text-xs font-bold uppercase tracking-wide text-table-head-ink ${className}`}
       {...props}
     />
   );
@@ -62,5 +62,5 @@ export function TableCell({
   className = "",
   ...props
 }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={`px-4 py-3 text-brand-ink ${className}`} {...props} />;
+  return <td className={`px-4 py-3 align-top break-words text-brand-ink ${className}`} {...props} />;
 }

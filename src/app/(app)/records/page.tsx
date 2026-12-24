@@ -78,7 +78,7 @@ export default function RecordsPage() {
 
       {profile && (
         <>
-          <section className="flex items-center gap-4 rounded-3xl bg-brand-green p-4 text-brand-cream shadow-sm md:col-span-2 md:p-6">
+          <section className="flex min-w-0 flex-wrap items-center gap-4 rounded-3xl bg-brand-green p-4 text-brand-cream shadow-sm md:col-span-2 md:flex-nowrap md:p-6">
             <Avatar pictureUrl={profile.profilePictureUrl} name={profile.name} email={profile.email} size="lg" onDark />
             <div className="min-w-0">
               <p className="truncate text-lg font-bold md:text-2xl">{profile.name || "Member"}</p>

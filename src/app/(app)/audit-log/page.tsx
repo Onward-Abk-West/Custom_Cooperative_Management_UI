@@ -142,7 +142,7 @@ function DeveloperAuditLogView() {
       </div>
 
       <div className="flex flex-wrap gap-3 rounded-2xl border border-brand-line bg-surface-card p-4">
-        <div className="min-w-[180px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[180px]">
           <label htmlFor="dev-audit-filter-society" className="mb-1 block text-sm font-semibold text-heading">
             Society
           </label>
@@ -160,7 +160,7 @@ function DeveloperAuditLogView() {
             ))}
           </select>
         </div>
-        <div className="min-w-[150px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
           <label htmlFor="dev-audit-filter-from" className="mb-1 block text-sm font-semibold text-heading">
             From
           </label>
@@ -173,7 +173,7 @@ function DeveloperAuditLogView() {
             className={selectClassName}
           />
         </div>
-        <div className="min-w-[150px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
           <label htmlFor="dev-audit-filter-to" className="mb-1 block text-sm font-semibold text-heading">
             To
           </label>
@@ -350,7 +350,7 @@ function OnwardAuditLogView() {
       </div>
 
       <div className="flex flex-wrap gap-3 rounded-2xl border border-brand-line bg-surface-card p-4">
-        <div className="min-w-[180px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[180px]">
           <label htmlFor="audit-filter-society" className="mb-1 block text-sm font-semibold text-heading">
             Society
           </label>
@@ -368,7 +368,7 @@ function OnwardAuditLogView() {
             ))}
           </select>
         </div>
-        <div className="min-w-[160px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[160px]">
           <label htmlFor="audit-filter-role" className="mb-1 block text-sm font-semibold text-heading">
             Role
           </label>
@@ -386,7 +386,7 @@ function OnwardAuditLogView() {
             ))}
           </select>
         </div>
-        <div className="min-w-[150px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
           <label htmlFor="audit-filter-from" className="mb-1 block text-sm font-semibold text-heading">
             From
           </label>
@@ -399,7 +399,7 @@ function OnwardAuditLogView() {
             className={selectClassName}
           />
         </div>
-        <div className="min-w-[150px] flex-1">
+        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
           <label htmlFor="audit-filter-to" className="mb-1 block text-sm font-semibold text-heading">
             To
           </label>

@@ -21,7 +21,7 @@ export function MemberTabBar() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-4 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-3xl border border-brand-line bg-brand-cream/95 p-1.5 shadow-xl backdrop-blur md:hidden"
+      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-4 right-4 z-30 mx-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-brand-line bg-brand-cream/95 p-1.5 shadow-xl backdrop-blur md:hidden"
     >
       <ul className="grid grid-cols-3 gap-1">
         {TABS.map(({ label, href, Icon, match }) => {

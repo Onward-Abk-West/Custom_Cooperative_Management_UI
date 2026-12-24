@@ -508,7 +508,7 @@ export function MemberRecordsViewer({
           >
             <div className="mb-3 flex flex-col gap-2">
               <div className="flex flex-wrap items-end gap-3">
-                <label htmlFor="txn-from" className="flex min-w-[8.5rem] flex-1 flex-col gap-1 md:max-w-[12rem]">
+                <label htmlFor="txn-from" className="flex min-w-0 w-full flex-1 flex-col gap-1 sm:min-w-[8.5rem] md:max-w-[12rem]">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-label">From</span>
                   <input
                     id="txn-from"
@@ -519,7 +519,7 @@ export function MemberRecordsViewer({
                     className={DATE_INPUT_CLASS}
                   />
                 </label>
-                <label htmlFor="txn-to" className="flex min-w-[8.5rem] flex-1 flex-col gap-1 md:max-w-[12rem]">
+                <label htmlFor="txn-to" className="flex min-w-0 w-full flex-1 flex-col gap-1 sm:min-w-[8.5rem] md:max-w-[12rem]">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-label">To</span>
                   <input
                     id="txn-to"
