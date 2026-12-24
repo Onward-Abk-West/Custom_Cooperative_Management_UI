@@ -118,7 +118,7 @@ export default function SocietyDetailPage({
       <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-5 text-sm text-brand-ink/70">
         Assign this society&apos;s Supervisor, President and Admin from{" "}
         <Link href="/assign-roles" className="font-medium text-brand-gold-dark hover:underline">
-          Assign Roles
+          Role
         </Link>{" "}
         in the sidebar.
       </div>

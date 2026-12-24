@@ -97,13 +97,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Loans", href: "/loans", roles: ["member", "admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"], permission: "loans.view" },
   { label: "Reports", href: "/reports", roles: ["admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"], permission: "reports.view" },
   {
-    label: "PIN Reset Requests",
-    href: "/pin-resets",
-    // Matches PinResetRequestsController's [Authorize(Roles = ...)] exactly.
-    roles: ["supervisor", "president", "developer_superadmin", "onward_superadmin"],
-    permission: "pin-resets.view",
-  },
-  {
     label: "Profile Update Requests",
     href: "/profile-requests",
     // Profile correction reviews are restricted to Supervisors.
@@ -111,7 +104,7 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "profile-requests.view",
   },
   {
-    label: "Assign Roles",
+    label: "Role",
     href: "/assign-roles",
     // The one place Supervisor, President and Admin get assigned —
     // Supervisor (own society, President + Admin only — the backend
@@ -123,7 +116,7 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "roles.assign",
   },
   {
-    label: "Assign Permissions",
+    label: "Permission",
     href: "/assign-permissions",
     roles: ["supervisor", "developer_superadmin", "onward_superadmin"],
     permission: "roles.assign",
@@ -151,6 +144,7 @@ export const NAV_ITEMS: NavItem[] = [
     children: [
       { label: "All Members", href: "/members", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"], permission: "members.view" },
       { label: "Member Import", href: "/import", roles: ["developer_superadmin"], permission: "financial.import" },
+      { label: "PIN Requests", href: "/pin-resets", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"], permission: "pin-resets.view" },
         { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"], permission: "profile-requests.view" },
     ],
   },

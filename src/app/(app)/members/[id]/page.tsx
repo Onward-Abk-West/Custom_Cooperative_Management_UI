@@ -161,7 +161,7 @@ export default function MemberDetailPage({
             <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-5 text-sm text-brand-ink/70">
               Assign or revoke this member&apos;s Supervisor, President or Admin role from{" "}
               <Link href="/assign-roles" className="font-medium text-brand-gold-dark hover:underline">
-                Assign Roles
+                Role
               </Link>{" "}
               in the sidebar.
             </div>

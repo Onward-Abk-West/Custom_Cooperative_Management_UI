@@ -33,7 +33,7 @@ export default function AssignPermissionsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-bold text-heading">Assign Role Permissions</h1>
+        <h1 className="font-heading text-2xl font-bold text-heading">Permission</h1>
         <p className="mt-1 max-w-3xl text-sm text-brand-ink/60">
           Configure what each role can do in this society. These settings belong to the society,
           so the same role can have different permissions in another society.

@@ -174,7 +174,8 @@ export function Sidebar({
   // Pending-request badge on the "PIN Reset Requests" item — only for
   // roles whose nav includes that item (the same four roles the endpoint
   // allows, so no call is made, and no 403 raised, for anyone else).
-  const showsPinResets = items.some((item) => item.href === PIN_RESETS_HREF);
+  const showsPinResets = items.some((item) =>
+    item.href === PIN_RESETS_HREF || item.children?.some((child) => child.href === PIN_RESETS_HREF));
   const { count: pinResetCount } = usePendingPinResetCount(role, societyId, showsPinResets);
   const showsFinancialRecords = itemsWithPermissions.some((item) => item.href === "/financial-records");
   const { duePeriods: monthlyImportDuePeriods } = useMonthlyImportSchedule(societyId, showsFinancialRecords);
@@ -382,7 +383,7 @@ export function Sidebar({
                     {item.children!.map((child) => {
                       const childActive = pathname === child.href || pathname.startsWith(`${child.href}/`);
                       const ChildIcon = navIconFor(child.iconHref ?? child.href);
-                      return <li key={child.href}><Link href={child.href} onClick={onCloseMobile} aria-current={childActive ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition ${childActive ? "bg-brand-green/15 text-brand-green-deep" : "text-brand-ink/65 hover:bg-brand-line/30 hover:text-brand-ink"}`}><ChildIcon className="h-4 w-4 shrink-0"/><span className="truncate">{child.label}</span>{child.href === "/members" && directory.count !== null && <span aria-label={`${directory.count.toLocaleString()} total members`} className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand-gold/20 px-1.5 text-[11px] font-bold leading-5 text-heading">{directory.count.toLocaleString()}</span>}</Link></li>;
+                      return <li key={child.href}><Link href={child.href} onClick={onCloseMobile} aria-current={childActive ? "page" : undefined} className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition ${childActive ? "bg-brand-green/15 text-brand-green-deep" : "text-brand-ink/65 hover:bg-brand-line/30 hover:text-brand-ink"}`}><ChildIcon className="h-4 w-4 shrink-0"/><span className="truncate">{child.label}</span>{child.href === "/members" && directory.count !== null && <span aria-label={`${directory.count.toLocaleString()} total members`} className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand-gold/20 px-1.5 text-[11px] font-bold leading-5 text-heading">{directory.count.toLocaleString()}</span>}{child.href === PIN_RESETS_HREF && pinResetCount !== null && pinResetCount > 0 && <span aria-label={`${pinResetCount} pending PIN requests`} className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-brand-gold/20 px-1.5 text-[11px] font-bold leading-5 text-heading">{pinResetCount}</span>}</Link></li>;
                     })}
                   </ul>}
                 </li>
