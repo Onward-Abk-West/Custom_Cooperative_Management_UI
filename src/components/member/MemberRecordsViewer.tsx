@@ -22,8 +22,6 @@ import {
   type MemberRecordGroup,
 } from "@/lib/member-records";
 
-/** Gap between cards in the swipe track, in px (matches gap-3). */
-const GAP = 12;
 /** Transactions shown before "Show all". */
 const PREVIEW_COUNT = 12;
 
@@ -88,7 +86,7 @@ function RecordCard({
         if ((e.target as HTMLElement).closest("button, a")) return;
         onTap();
       }}
-      className={`relative flex min-h-[11.5rem] w-[calc(100vw-2rem)] min-w-0 max-w-[calc(100vw-2rem)] basis-[calc(100vw-2rem)] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:max-w-none md:basis-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
+      className={`relative flex min-h-[11.5rem] w-full min-w-0 max-w-none basis-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:max-w-none md:basis-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
         selected ? "md:ring-2 md:ring-brand-gold" : ""
       }`}
       style={{ background: GROUP_BACKGROUND[group.id] }}
@@ -273,42 +271,18 @@ export function MemberRecordsViewer({
   const touchGesture = useRef<{
     startX: number;
     startY: number;
-    startScrollLeft: number;
+    deltaX: number;
     horizontal: boolean;
   } | null>(null);
-  // While a programmatic scroll (arrows / dots) is running,
-  // ignore scroll events so the selection doesn't flicker through every
-  // card on the way.
-  const programmaticUntil = useRef(0);
-
-  const step = useCallback(() => {
-    const first = trackRef.current?.firstElementChild as HTMLElement | null;
-    return first ? first.offsetWidth + GAP : 0;
-  }, []);
-
-  const handleScroll = useCallback(() => {
-    if (Date.now() < programmaticUntil.current) return;
-    const el = trackRef.current;
-    const s = step();
-    if (!el || !s) return;
-    const idx = Math.min(groups.length - 1, Math.max(0, Math.round(el.scrollLeft / s)));
-    if (idx === activeRef.current) return;
-    activeRef.current = idx;
-    setActive(idx);
-    setScope({ kind: "group", id: groups[idx].id });
-  }, [groups, step]);
+  const [dragOffset, setDragOffset] = useState(0);
 
   const goTo = useCallback(
     (index: number, opts?: { category?: FinancialCategory; expand?: boolean }) => {
       const clamped = Math.min(groups.length - 1, Math.max(0, index));
       const group = groups[clamped];
-      const el = trackRef.current;
-      if (el && clamped !== activeRef.current) {
-        programmaticUntil.current = Date.now() + 600;
-        el.scrollTo({ left: clamped * step(), behavior: "smooth" });
-      }
       activeRef.current = clamped;
       setActive(clamped);
+      setDragOffset(0);
       setScope(
         opts?.category
           ? { kind: "category", id: group.id, category: opts.category }
@@ -318,26 +292,25 @@ export function MemberRecordsViewer({
         setExpandedIds((ids) => (ids.includes(group.id) ? ids : [...ids, group.id]));
       }
     },
-    [groups, step]
+    [groups]
   );
 
   const handleTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0];
-    const el = trackRef.current;
-    if (!touch || !el) return;
+    if (!touch) return;
     touchGesture.current = {
       startX: touch.clientX,
       startY: touch.clientY,
-      startScrollLeft: el.scrollLeft,
+      deltaX: 0,
       horizontal: false,
     };
+    setDragOffset(0);
   }, []);
 
   const handleTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
     const gesture = touchGesture.current;
     const touch = event.touches[0];
-    const el = trackRef.current;
-    if (!gesture || !touch || !el) return;
+    if (!gesture || !touch) return;
 
     const deltaX = touch.clientX - gesture.startX;
     const deltaY = touch.clientY - gesture.startY;
@@ -351,19 +324,23 @@ export function MemberRecordsViewer({
     }
 
     event.preventDefault();
-    el.scrollLeft = gesture.startScrollLeft - deltaX;
+    gesture.deltaX = deltaX;
+    setDragOffset(deltaX);
   }, []);
 
   const handleTouchEnd = useCallback(() => {
     const gesture = touchGesture.current;
     touchGesture.current = null;
     if (!gesture?.horizontal) return;
-    const el = trackRef.current;
-    const s = step();
-    if (!el || !s) return;
-    const nearest = Math.round(el.scrollLeft / s);
-    goTo(nearest);
-  }, [goTo, step]);
+    const width = trackRef.current?.clientWidth ?? 0;
+    const threshold = Math.max(48, width * 0.18);
+    const deltaX = gesture.deltaX;
+    if (Math.abs(deltaX) >= threshold) {
+      goTo(active + (deltaX < 0 ? 1 : -1));
+    } else {
+      setDragOffset(0);
+    }
+  }, [active, dragOffset, goTo]);
 
   const scopeGroup = scope.kind === "all" ? undefined : groups.find((g) => g.id === scope.id);
   const scopeCategory = scope.kind === "category" ? scope.category : null;
@@ -420,7 +397,6 @@ export function MemberRecordsViewer({
             ) : null}
             <div
               ref={trackRef}
-              onScroll={handleScroll}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
@@ -438,28 +414,33 @@ export function MemberRecordsViewer({
                   goTo(active - 1);
                 }
               }}
-              className="flex min-w-0 w-full snap-x snap-mandatory snap-always scroll-pl-0 items-start gap-3 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 outline-none [scrollbar-width:none] md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
-              style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
+              className="min-w-0 w-full overflow-hidden pb-1 outline-none"
+              style={{ touchAction: "pan-y" }}
             >
-              {groups.map((g, i) => (
-                <RecordCard
-                  key={g.id}
-                  group={g}
-                  holder={holder}
-                  holderPictureUrl={holderPictureUrl}
-                  selected={scope.kind !== "all" && scope.id === g.id}
-                  expanded={expandedIds.includes(g.id)}
-                  selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
-                  onTap={() => {
-                    const isSelected = scope.kind !== "all" && scope.id === g.id;
-                    if (!isSelected) goTo(i, { expand: true });
-                    else toggleExpanded(g.id);
-                  }}
-                  onSelectCategory={(category) =>
-                    category ? goTo(i, { category }) : goTo(i)
-                  }
-                />
-              ))}
+              <div
+                className="flex min-w-0 items-start transition-transform duration-300 ease-out md:grid md:grid-cols-2 md:gap-4 md:!transform-none"
+                style={{ transform: `translate3d(calc(-${active * 100}% + ${dragOffset}px), 0, 0)` }}
+              >
+                {groups.map((g, i) => (
+                  <RecordCard
+                    key={g.id}
+                    group={g}
+                    holder={holder}
+                    holderPictureUrl={holderPictureUrl}
+                    selected={scope.kind !== "all" && scope.id === g.id}
+                    expanded={expandedIds.includes(g.id)}
+                    selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
+                    onTap={() => {
+                      const isSelected = scope.kind !== "all" && scope.id === g.id;
+                      if (!isSelected) goTo(i, { expand: true });
+                      else toggleExpanded(g.id);
+                    }}
+                    onSelectCategory={(category) =>
+                      category ? goTo(i, { category }) : goTo(i)
+                    }
+                  />
+                ))}
+              </div>
             </div>
 
             <div className="mt-3 flex items-center justify-center gap-3 md:hidden">
