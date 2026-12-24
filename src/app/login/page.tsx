@@ -81,7 +81,11 @@ export default function LoginPage() {
   }
 
   function nextOrigin() {
-    return new URLSearchParams(window.location.search).get("next") || "/dashboard";
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\") || /[\u0000-\u001f\u007f]/.test(next)) {
+      return "/dashboard";
+    }
+    return next;
   }
 
   async function handleIdentifySubmit(e: React.FormEvent) {

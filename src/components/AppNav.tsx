@@ -14,7 +14,7 @@ import type { Society } from "@/lib/mock-session";
  * Role-aware nav + society context switcher for the authenticated app
  * shell. Both are UI-only for now: the switcher's selection lives in
  * local state rather than a real session/cookie, since there's no
- * backend to persist it to yet (see src/lib/mock-session.ts). Wiring
+ * backend to persist it to yet. Wiring
  * it up for real is a matter of replacing the `useState` here with
  * whatever reads/writes the session once auth exists — the shape
  * (role -> visible items, society list -> current society) shouldn't

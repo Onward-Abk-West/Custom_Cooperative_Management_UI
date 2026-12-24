@@ -170,10 +170,9 @@ const AUTH_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 /**
  * Hands the refresh token to the same-origin /api/session handler, which
- * stores it in an httpOnly cookie. Awaited by establishSession so the
- * cookie exists before the caller navigates. A failure is logged, not
- * thrown: the user is still signed in for this page load, and a reload
- * will simply ask them to sign in again.
+ * stores it in an httpOnly cookie. A failure is intentionally not exposed
+ * in the browser console: the user remains signed in for this page load,
+ * and a reload will simply ask them to sign in again.
  */
 async function persistRefreshToken(data: AuthSessionData) {
   try {
@@ -186,9 +185,9 @@ async function persistRefreshToken(data: AuthSessionData) {
         refreshTokenExpiresAtUtc: data.refreshTokenExpiresAtUtc,
       }),
     });
-    if (!res.ok) console.warn("Could not persist the session (HTTP " + res.status + ").");
-  } catch (err) {
-    console.warn("Could not persist the session.", err);
+    if (!res.ok) return;
+  } catch {
+    // The in-memory access token remains usable for the current page load.
   }
 }
 
@@ -205,7 +204,7 @@ async function persistRefreshToken(data: AuthSessionData) {
  *     gates authenticated routes on;
  *  3. writes the readable session-info cookie this module owns, which
  *     (app)/layout.tsx reads server-side to pick the right role-aware
- *     nav instead of getMockSession().
+ *     nav from the validated session cookie.
  *
  * login/page.tsx and first-time-signin/page.tsx both call this and
  * nothing else to finish signing a user in — keeping it in one place

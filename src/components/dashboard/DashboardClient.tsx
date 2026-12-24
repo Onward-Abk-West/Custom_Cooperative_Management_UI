@@ -136,7 +136,7 @@ export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) 
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="font-heading text-2xl font-bold text-heading">Dashboard</h1>
-        <p className="mt-1 text-sm text-brand-ink/60">{summary?.societyName ?? "Society overview"} · All-time figures from the backend</p>
+        <p className="mt-1 text-sm text-brand-ink/60">{summary?.societyName ?? "Society overview"} · All-time figures</p>
       </div>
       <button type="button" onClick={() => setReload((value) => value + 1)} disabled={loading} className="rounded-full border border-brand-line px-4 py-2 text-sm font-semibold text-brand-ink transition hover:border-brand-gold disabled:opacity-50">{loading ? "Refreshing…" : "Refresh"}</button>
     </header>

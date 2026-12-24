@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { getMockSession } from "@/lib/mock-session";
 import { effectiveRole, SESSION_INFO_COOKIE_NAME, parseSessionInfoCookie } from "@/lib/session";
 
 /**
@@ -21,10 +21,9 @@ import { effectiveRole, SESSION_INFO_COOKIE_NAME, parseSessionInfoCookie } from 
  * only ever belongs to one society, so no switcher renders for them at
  * all — see Sidebar's own comment on isSuperadmin(role).
  *
- * getMockSession() is now only a fallback for the (should be
- * unreachable in practice) case where the presence cookie exists but
- * the session-info cookie doesn't — e.g. a session established by a
- * future auth path that forgets to call establishSession().
+ * A missing or invalid session-info cookie is treated as unauthenticated.
+ * Never render a privileged demo identity as a fallback for a malformed or
+ * forged browser cookie.
  */
 export default async function AppLayout({
   children,
@@ -37,17 +36,7 @@ export default async function AppLayout({
   );
 
   if (!session) {
-    const mock = getMockSession();
-    return (
-      <AppShell
-        role={mock.role}
-        societies={mock.societies}
-        currentSocietyId={mock.currentSocietyId}
-        userName={mock.name}
-      >
-        {children}
-      </AppShell>
-    );
+    redirect("/login");
   }
 
   return (

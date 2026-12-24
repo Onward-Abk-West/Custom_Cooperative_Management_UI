@@ -18,7 +18,6 @@ import {
 } from "@/lib/api/audit-logs";
 import { listSocieties, type SocietySummary } from "@/lib/api/societies";
 import { readSessionInfo } from "@/lib/session";
-import { getMockSession } from "@/lib/mock-session";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
 
@@ -45,8 +44,9 @@ export default function AuditLogPage() {
 
   useEffect(() => {
     const session = readSessionInfo();
-    const resolved = session?.role ?? getMockSession().role;
-    setRole(resolved === "onward_superadmin" ? "onward_superadmin" : "developer_superadmin");
+    if (session?.role === "onward_superadmin" || session?.role === "developer_superadmin") {
+      setRole(session.role);
+    }
   }, []);
 
   if (role === null) {

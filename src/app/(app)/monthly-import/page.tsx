@@ -187,7 +187,7 @@ export default function MonthlyImportPage() {
 
       <section className="max-w-3xl rounded-2xl border border-brand-gold/40 bg-brand-gold/10 p-4 text-sm text-brand-ink">
         <p className="font-semibold">Date ranges are reserved after a successful validation.</p>
-        <p className="mt-1">The backend has no cancel action for a validated import. Upload only when the workbook is ready to confirm and import. A preview expires after 15 minutes.</p>
+        <p className="mt-1">Upload only when the workbook is ready to confirm and import. A preview expires after 15 minutes.</p>
         <Button type="button" variant="outline" className="mt-3" disabled={busy !== null} onClick={downloadTemplate}>
           {busy === "template" ? "Downloading…" : "Download workbook template"}
         </Button>

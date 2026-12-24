@@ -25,9 +25,8 @@
  *     no self-service profile edit, only a request a Supervisor approves
  *     or rejects. See src/lib/api/profile-update-requests.ts.
  *
- * getMockSession() (src/lib/mock-session.ts) is now only a fallback for
- * a session cookie without session-info — see (app)/layout.tsx — not
- * the everyday path, now that real login/session.ts exist.
+ * Session identity comes from the real login/session.ts flow; there is no
+ * privileged demo-session fallback in production.
  */
 export type Role =
   | "developer_superadmin"
