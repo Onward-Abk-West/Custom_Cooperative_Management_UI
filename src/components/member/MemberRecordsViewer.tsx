@@ -270,6 +270,12 @@ export function MemberRecordsViewer({
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(0);
+  const touchGesture = useRef<{
+    startX: number;
+    startY: number;
+    startScrollLeft: number;
+    horizontal: boolean;
+  } | null>(null);
   // While a programmatic scroll (arrows / dots) is running,
   // ignore scroll events so the selection doesn't flicker through every
   // card on the way.
@@ -314,6 +320,50 @@ export function MemberRecordsViewer({
     },
     [groups, step]
   );
+
+  const handleTouchStart = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    const el = trackRef.current;
+    if (!touch || !el) return;
+    touchGesture.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      startScrollLeft: el.scrollLeft,
+      horizontal: false,
+    };
+  }, []);
+
+  const handleTouchMove = useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    const gesture = touchGesture.current;
+    const touch = event.touches[0];
+    const el = trackRef.current;
+    if (!gesture || !touch || !el) return;
+
+    const deltaX = touch.clientX - gesture.startX;
+    const deltaY = touch.clientY - gesture.startY;
+    if (!gesture.horizontal) {
+      if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) return;
+      if (Math.abs(deltaY) > Math.abs(deltaX)) {
+        touchGesture.current = null;
+        return;
+      }
+      gesture.horizontal = true;
+    }
+
+    event.preventDefault();
+    el.scrollLeft = gesture.startScrollLeft - deltaX;
+  }, []);
+
+  const handleTouchEnd = useCallback(() => {
+    const gesture = touchGesture.current;
+    touchGesture.current = null;
+    if (!gesture?.horizontal) return;
+    const el = trackRef.current;
+    const s = step();
+    if (!el || !s) return;
+    const nearest = Math.round(el.scrollLeft / s);
+    goTo(nearest);
+  }, [goTo, step]);
 
   const scopeGroup = scope.kind === "all" ? undefined : groups.find((g) => g.id === scope.id);
   const scopeCategory = scope.kind === "category" ? scope.category : null;
@@ -371,6 +421,10 @@ export function MemberRecordsViewer({
             <div
               ref={trackRef}
               onScroll={handleScroll}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
               role="region"
               aria-label="Financial records — swipe to see the next one"
               tabIndex={0}
@@ -384,7 +438,8 @@ export function MemberRecordsViewer({
                   goTo(active - 1);
                 }
               }}
-              className="flex min-w-0 w-full snap-x snap-mandatory snap-always scroll-pl-0 items-start gap-3 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 outline-none touch-pan-x [scrollbar-width:none] md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
+              className="flex min-w-0 w-full snap-x snap-mandatory snap-always scroll-pl-0 items-start gap-3 overflow-x-auto overscroll-x-contain scroll-smooth pb-1 outline-none [scrollbar-width:none] md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
+              style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}
             >
               {groups.map((g, i) => (
                 <RecordCard
