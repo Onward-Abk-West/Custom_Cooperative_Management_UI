@@ -87,7 +87,7 @@ function RecordCard({
         if ((e.target as HTMLElement).closest("button, a")) return;
         onTap();
       }}
-      className={`relative flex min-h-[11.5rem] w-full min-w-0 max-w-full basis-full shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:basis-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
+      className={`relative flex min-h-[11.5rem] w-[calc(100vw-2rem)] min-w-0 max-w-[calc(100vw-2rem)] basis-[calc(100vw-2rem)] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:max-w-none md:basis-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
         selected ? "md:ring-2 md:ring-brand-gold" : ""
       }`}
       style={{ background: GROUP_BACKGROUND[group.id] }}
@@ -362,7 +362,7 @@ export function MemberRecordsViewer({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-hidden">
       <p className="text-xs text-brand-ink/60">
         Figures shown are the recorded {forOfficer ? "member's" : "personal"} amounts returned for this account.
       </p>
