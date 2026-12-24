@@ -56,7 +56,7 @@ export function MemberHome({ fallbackName }: { fallbackName?: string }) {
 
       <Link
         href="/records"
-        className="flex min-w-0 flex-wrap items-center gap-3 rounded-3xl bg-brand-green p-4 text-brand-cream shadow-sm transition hover:opacity-95 md:flex-nowrap md:gap-5 md:p-6"
+        className="flex min-w-0 flex-wrap items-center gap-3 overflow-hidden rounded-3xl bg-brand-green p-4 text-brand-cream shadow-sm transition hover:opacity-95 md:flex-nowrap md:gap-5 md:p-6"
       >
         <Avatar
           pictureUrl={profile?.profilePictureUrl}

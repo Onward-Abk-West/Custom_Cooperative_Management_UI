@@ -53,9 +53,8 @@ function lastEntryDate(dates: string[]): string | null {
  * below the cards to just that category. Colours are fixed (not theme
  * tokens) so the white text keeps its contrast in light and dark mode.
  *
- * On phones the cards are a swipeable row (w-[86%] each, the next one
- * peeking); from `md` up they sit in a grid and the selected one gets a
- * ring instead.
+ * On phones the cards are a one-card-per-screen swipeable row; from `md`
+ * up they sit in a grid and the selected one gets a ring instead.
  */
 function RecordCard({
   group,
@@ -88,7 +87,7 @@ function RecordCard({
         if ((e.target as HTMLElement).closest("button, a")) return;
         onTap();
       }}
-      className={`relative flex min-h-[11.5rem] w-[86%] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
+      className={`relative flex min-h-[11.5rem] w-full min-w-0 max-w-full basis-full shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:basis-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
         selected ? "md:ring-2 md:ring-brand-gold" : ""
       }`}
       style={{ background: GROUP_BACKGROUND[group.id] }}
@@ -407,7 +406,13 @@ export function MemberRecordsViewer({
             </select>
           </label>
 
-          <div>
+          <div className="min-w-0">
+            {groups.length > 1 ? (
+              <p className="mb-2 flex items-center justify-end gap-1 text-xs font-semibold text-brand-ink/60 md:hidden">
+                Swipe for more cards
+                <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+              </p>
+            ) : null}
             <div
               ref={trackRef}
               onScroll={handleScroll}
@@ -424,7 +429,7 @@ export function MemberRecordsViewer({
                   goTo(active - 1);
                 }
               }}
-              className="-mx-4 flex snap-x snap-mandatory scroll-pl-4 items-start gap-3 overflow-x-auto scroll-smooth px-4 pb-1 outline-none [scrollbar-width:none] md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
+              className="-mx-4 flex min-w-0 snap-x snap-mandatory scroll-pl-4 items-start gap-3 overflow-x-auto scroll-smooth px-4 pb-1 outline-none [scrollbar-width:none] md:mx-0 md:grid md:snap-none md:grid-cols-2 md:gap-4 md:overflow-visible md:px-3 md:py-3 [&::-webkit-scrollbar]:hidden"
             >
               {groups.map((g, i) => (
                 <RecordCard
@@ -445,8 +450,6 @@ export function MemberRecordsViewer({
                   }
                 />
               ))}
-              {/* Trailing space so the last card can snap to the left edge. */}
-              <div aria-hidden className="w-[14%] shrink-0 md:hidden" />
             </div>
 
             <div className="mt-3 flex items-center justify-center gap-3 md:hidden">

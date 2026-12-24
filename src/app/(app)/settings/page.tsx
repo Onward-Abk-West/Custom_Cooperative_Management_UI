@@ -128,7 +128,7 @@ export default function SettingsPage() {
 
       <Link
         href="/records"
-        className="flex items-center gap-3 rounded-3xl bg-brand-green p-4 text-brand-cream shadow-sm transition hover:opacity-95 md:col-span-2 md:p-6"
+        className="flex min-w-0 flex-wrap items-center gap-3 overflow-hidden rounded-3xl bg-brand-green p-4 text-brand-cream shadow-sm transition hover:opacity-95 md:col-span-2 md:flex-nowrap md:p-6"
       >
         <Avatar pictureUrl={pictureUrl} name={name} email={contact} size="lg" onDark />
         <span className="min-w-0 flex-1">

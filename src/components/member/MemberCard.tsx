@@ -25,7 +25,7 @@ export function MemberCard({
   return (
     <section
       id={id}
-      className={`min-w-0 max-w-full scroll-mt-24 rounded-3xl border border-brand-line bg-surface-card p-4 ${className}`}
+      className={`min-w-0 max-w-full overflow-hidden scroll-mt-24 rounded-3xl border border-brand-line bg-surface-card p-4 ${className}`}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         {icon ? (
