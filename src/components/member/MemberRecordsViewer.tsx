@@ -316,8 +316,13 @@ export function MemberRecordsViewer({
   );
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    // Let touch pointers keep the browser's native horizontal scrolling. A
+    // captured touch pointer can cancel/retarget the scroll gesture in mobile
+    // Chrome, so pointer capture is only needed for mouse/pen gestures.
     pointerStart.current = { x: event.clientX, y: event.clientY };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (event.pointerType !== "touch") {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
@@ -332,6 +337,24 @@ export function MemberRecordsViewer({
     if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
     suppressCardClickUntil.current = Date.now() + 500;
     goTo(active + (deltaX < 0 ? 1 : -1));
+  }
+
+  function handleTouchStart(event: React.TouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0];
+    if (!touch) return;
+    pointerStart.current = { x: touch.clientX, y: touch.clientY };
+  }
+
+  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    const start = pointerStart.current;
+    pointerStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+    suppressCardClickUntil.current = Date.now() + 500;
+    goTo(activeRef.current + (deltaX < 0 ? 1 : -1));
   }
 
   const scopeGroup = scope.kind === "all" ? undefined : groups.find((g) => g.id === scope.id);
@@ -393,6 +416,11 @@ export function MemberRecordsViewer({
               onPointerDown={handlePointerDown}
               onPointerUp={handlePointerUp}
               onPointerCancel={() => {
+                pointerStart.current = null;
+              }}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={() => {
                 pointerStart.current = null;
               }}
               onClickCapture={(event) => {
