@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isSuperadmin, navItemsForRole, ROLE_LABELS, type Role } from "@/lib/roles";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import type { Society } from "@/lib/mock-session";
 import { listSocieties } from "@/lib/api/societies";
 import { logout } from "@/lib/session";
@@ -164,8 +165,11 @@ export function Sidebar({
   // src/lib/society-context.tsx. This replaces what used to be local
   // state that nothing outside Sidebar could see.
   const { societyId, setSocietyId } = useSociety();
-  const directory = useSocietyDirectory(societyId, items.some((item) => item.href === "/members"), role === "developer_superadmin");
-  const navigationItems = items.map((item) => ({ ...item, children: item.children?.filter((child) => child.href !== "/import" || directory.importEnabled) }));
+  const permissions = useSocietyPermissions(societyId, Boolean(societyId));
+  const permissionSet = useMemo(() => new Set(permissions.permissionKeys), [permissions.permissionKeys]);
+  const itemsWithPermissions = useMemo(() => navItemsForRole(role, permissionSet), [role, permissionSet]);
+  const directory = useSocietyDirectory(societyId, itemsWithPermissions.some((item) => item.href === "/members"), role === "developer_superadmin");
+  const navigationItems = itemsWithPermissions.map((item) => ({ ...item, children: item.children?.filter((child) => child.href !== "/import" || directory.importEnabled) }));
   const [loggingOut, setLoggingOut] = useState(false);
   // Pending-request badge on the "PIN Reset Requests" item — only for
   // roles whose nav includes that item (the same four roles the endpoint

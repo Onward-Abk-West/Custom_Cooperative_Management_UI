@@ -110,3 +110,12 @@ export function createMemberAsSupervisor(name: string, email: string, phoneNumbe
     PhoneNumber: phoneNumber,
   });
 }
+
+/** POST /api/v1/societies/{societyId}/members — permission-scoped society creation. */
+export function createMemberInSociety(societyId: string, name: string, email: string, phoneNumber: string) {
+  return apiPost<ApiEnvelope<CreatedMemberData>>(`/api/v1/societies/${societyId}/members`, {
+    Name: name,
+    Email: email || null,
+    PhoneNumber: phoneNumber || null,
+  });
+}

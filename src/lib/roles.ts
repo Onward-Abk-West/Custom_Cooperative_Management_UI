@@ -56,6 +56,7 @@ export interface NavItem {
   iconHref?: string;
   /** "all" renders for every role; otherwise an explicit allow-list. */
   roles: Role[] | "all";
+  permission?: string;
   children?: NavItem[];
 }
 
@@ -77,35 +78,37 @@ export const NAV_ITEMS: NavItem[] = [
     // endpoint and no list/read endpoint exists for anyone yet, so this
     // nav item — and (app)/financial-records/page.tsx — stays limited
     // to a create form for just these two roles.
-    roles: ["admin", "developer_superadmin"],
+    roles: ["admin", "developer_superadmin", "supervisor", "president"],
     children: [
-      { label: "Record Entry", href: "/financial-records", roles: ["admin", "developer_superadmin"] },
-      { label: "Transactions", href: "/financial-records/transactions", roles: ["admin", "developer_superadmin"] },
+      { label: "Record Entry", href: "/financial-records", roles: ["admin", "developer_superadmin", "supervisor", "president"], permission: "financial.create" },
+      { label: "Transactions", href: "/financial-records/transactions", roles: ["admin", "developer_superadmin", "supervisor", "president"], permission: "financial.view" },
     ],
   },
   {
     label: "Monthly Schedule",
     href: "/monthly-import",
     // Workbook validation/import is available to Admin and superadmins.
-    roles: ["admin", "developer_superadmin", "onward_superadmin", "supervisor"],
+    roles: ["admin", "developer_superadmin", "onward_superadmin", "supervisor", "president"],
     children: [
-      { label: "Monthly Import", href: "/monthly-import", iconHref: "/monthly-transaction-import", roles: ["admin", "developer_superadmin", "onward_superadmin"] },
-      { label: "Schedule", href: "/monthly-import/schedule", roles: ["admin", "supervisor", "developer_superadmin", "onward_superadmin"] },
+      { label: "Monthly Import", href: "/monthly-import", iconHref: "/monthly-transaction-import", roles: ["admin", "developer_superadmin", "onward_superadmin", "supervisor", "president"], permission: "financial.import" },
+      { label: "Schedule", href: "/monthly-import/schedule", roles: ["admin", "supervisor", "developer_superadmin", "onward_superadmin", "president"], permission: "society.settings" },
     ],
   },
-  { label: "Loans", href: "/loans", roles: ["member", "admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"] },
-  { label: "Reports", href: "/reports", roles: ["admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"] },
+  { label: "Loans", href: "/loans", roles: ["member", "admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"], permission: "loans.view" },
+  { label: "Reports", href: "/reports", roles: ["admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"], permission: "reports.view" },
   {
     label: "PIN Reset Requests",
     href: "/pin-resets",
     // Matches PinResetRequestsController's [Authorize(Roles = ...)] exactly.
     roles: ["supervisor", "president", "developer_superadmin", "onward_superadmin"],
+    permission: "pin-resets.manage",
   },
   {
     label: "Profile Update Requests",
     href: "/profile-requests",
     // Profile correction reviews are restricted to Supervisors.
     roles: ["supervisor"],
+    permission: "profile-requests.manage",
   },
   {
     label: "Assign Roles",
@@ -117,11 +120,13 @@ export const NAV_ITEMS: NavItem[] = [
     // (app)/assign-roles/page.tsx, which also enforces that Supervisor,
     // President and Admin can never be held by the same person at once.
     roles: ["supervisor", "developer_superadmin", "onward_superadmin"],
+    permission: "roles.assign",
   },
   {
     label: "Assign Permissions",
     href: "/assign-permissions",
     roles: ["supervisor", "developer_superadmin", "onward_superadmin"],
+    permission: "roles.assign",
   },
   // No standalone "Societies" nav item — the sidebar's society switcher
   // (Sidebar.tsx, superadmin roles only) now owns switching societies,
@@ -142,10 +147,11 @@ export const NAV_ITEMS: NavItem[] = [
     // opening balances); after that, members and records are entered by
     // hand. See (app)/import/page.tsx.
     roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"],
+    permission: "members.view",
     children: [
-      { label: "All Members", href: "/members", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"] },
-      { label: "Member Import", href: "/import", roles: ["developer_superadmin"] },
-      { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"] },
+      { label: "All Members", href: "/members", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"], permission: "members.view" },
+      { label: "Member Import", href: "/import", roles: ["developer_superadmin"], permission: "financial.import" },
+      { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"], permission: "profile-requests.manage" },
     ],
   },
   {
@@ -158,13 +164,19 @@ export const NAV_ITEMS: NavItem[] = [
     // the Developer Superadmin's private events — see (app)/audit-log/
     // page.tsx, which picks the endpoint per session.role.
     roles: ["developer_superadmin", "onward_superadmin"],
+    permission: "audit.view-all",
   },
 ];
 
-export function navItemsForRole(role: Role): NavItem[] {
-  return NAV_ITEMS.filter((item) => item.roles === "all" || item.roles.includes(role))
+export function navItemsForRole(role: Role, permissionKeys?: ReadonlySet<string>): NavItem[] {
+  // Member self-service is scoped by dedicated backend endpoints rather than
+  // society officer assignments. Officer and superadmin navigation follows
+  // the society permission set returned by the API.
+  const canSee = (item: NavItem) => role === "member" || !item.permission || !permissionKeys || permissionKeys.has(item.permission);
+  return NAV_ITEMS.filter((item) => (item.roles === "all" || item.roles.includes(role)) && canSee(item))
     .map((item) => ({
       ...item,
-      children: item.children?.filter((child) => child.roles === "all" || child.roles.includes(role)),
-    }));
+      children: item.children?.filter((child) => (child.roles === "all" || child.roles.includes(role)) && canSee(child)),
+    }))
+    .filter((item) => !item.children || item.children.length > 0);
 }

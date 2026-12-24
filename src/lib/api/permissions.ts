@@ -14,6 +14,10 @@ export interface SocietyPermissionAssignmentData {
   assignedPermissionKeys: string[];
 }
 
+export interface CurrentUserPermissionsData {
+  permissionKeys: string[];
+}
+
 const path = (societyId: string, roleName: string) =>
   `/api/v1/societies/${societyId}/role-permissions/${encodeURIComponent(roleName)}`;
 
@@ -29,4 +33,9 @@ export function replaceSocietyRolePermissionAssignment(
   return apiPut<ApiEnvelope<SocietyPermissionAssignmentData>>(path(societyId, roleName), {
     permissionKeys,
   });
+}
+
+export function getCurrentUserPermissions(societyId?: string) {
+  const query = societyId ? `?societyId=${encodeURIComponent(societyId)}` : "";
+  return apiGet<ApiEnvelope<CurrentUserPermissionsData>>(`/api/v1/me/permissions${query}`);
 }

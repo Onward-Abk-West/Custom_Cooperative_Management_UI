@@ -17,6 +17,7 @@ import { ApiError } from "@/lib/api-client";
 import {
   createMemberAsSupervisor,
   createMemberAsDeveloperSuperadmin,
+  createMemberInSociety,
   type CreatedMemberData,
 } from "@/lib/api/members";
 import { listSocietyMembers, type SocietyMemberSummary } from "@/lib/api/society-members";
@@ -30,6 +31,7 @@ import { isSuperadmin } from "@/lib/roles";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
 import { showError, showSuccess } from "@/lib/feedback";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -55,6 +57,7 @@ export default function MembersPage() {
   const { session } = useSessionInfo();
   const role = session?.role ?? null;
   const ownSocietyId = session?.societyId ?? "";
+  const permissions = useSocietyPermissions(isSuperadmin(role ?? "member") ? switchedSocietyId : ownSocietyId, Boolean(role));
   const [filterText, setFilterText] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
@@ -77,7 +80,7 @@ export default function MembersPage() {
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <MemberFilterBox value={filterText} onChange={setFilterText} />
-          {(role === "supervisor" || role === "developer_superadmin") && societyId && <Button type="button" onClick={() => setCreateOpen(true)}>+ Create Member</Button>}
+          {societyId && (role === "developer_superadmin" || permissions.hasPermission("members.manage")) && <Button type="button" onClick={() => setCreateOpen(true)}>+ Create Member</Button>}
         </div>
       </div>
 
@@ -92,8 +95,8 @@ export default function MembersPage() {
       )}
 
       {createOpen && <MemberCreationDialog title="Create member" onClose={() => setCreateOpen(false)}>
-        {role === "supervisor"
-          ? <SupervisorCreateMemberCard onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />
+        {role !== "developer_superadmin" && societyId && permissions.hasPermission("members.manage")
+          ? <SupervisorCreateMemberCard societyId={societyId} onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />
           : role === "developer_superadmin" && societyId
             ? <DeveloperCreateMemberCard societyId={societyId} onCreated={() => { setRefreshKey((key) => key + 1); notifySocietyDirectoryChanged(societyId); }} onClose={() => setCreateOpen(false)} />
             : null}
@@ -347,7 +350,7 @@ function DeveloperCreateMemberCard({ societyId, onCreated, onClose }: { societyI
   );
 }
 
-function SupervisorCreateMemberCard({ onCreated, onClose }: { onCreated: () => void; onClose: () => void }) {
+function SupervisorCreateMemberCard({ societyId, onCreated, onClose }: { societyId: string; onCreated: () => void; onClose: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -360,7 +363,7 @@ function SupervisorCreateMemberCard({ onCreated, onClose }: { onCreated: () => v
     setError(null);
     setSubmitting(true);
     try {
-      const response = await createMemberAsSupervisor(name, email, phoneNumber);
+      const response = await createMemberInSociety(societyId, name, email, phoneNumber);
       if (!response.success || !response.data) {
         const message = response.message || "The member could not be created.";
         setError(message);
