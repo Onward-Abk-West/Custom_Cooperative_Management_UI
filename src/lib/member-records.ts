@@ -86,9 +86,10 @@ export interface RecordGroup {
 }
 
 /**
- * Sorts per-category records into cards. Shares is always represented so
- * every member has a dedicated Shares finance card, including members whose
- * current recorded shares total is zero. Other empty groups remain hidden.
+ * Sorts per-category records into cards. Every finance card is always
+ * represented, including when its current recorded total is zero. This keeps
+ * the member view consistent and ensures the mobile carousel remains usable
+ * for members who only have one recorded category so far.
  */
 export function groupRecords(records: MemberRecordGroup[]): RecordGroup[] {
   const order = new Map<FinancialCategory, number>(
@@ -100,10 +101,16 @@ export function groupRecords(records: MemberRecordGroup[]): RecordGroup[] {
     categories: records
       .filter((r) => CATEGORY_GROUP[r.category] === id && r.entries.length > 0)
       .sort((a, b) => (order.get(a.category) ?? 0) - (order.get(b.category) ?? 0)),
-  })).map((group) => group.id === "shares" && group.categories.length === 0
-    ? { ...group, categories: [{ category: "Shares" as FinancialCategory, entries: [] }] }
-    : group
-  ).filter((g) => g.categories.length > 0);
+  })).map((group) => {
+    if (group.categories.length > 0) return group;
+    const placeholderCategory: FinancialCategory = group.id === "shares" ? "Shares" :
+      group.id === "savings" ? "Savings" :
+      group.id === "loans" ? "Normal Loan" : "Household";
+    return {
+      ...group,
+      categories: [{ category: placeholderCategory, entries: [] }],
+    };
+  });
 }
 
 /** Sum of everything recorded under every category in the card. */
