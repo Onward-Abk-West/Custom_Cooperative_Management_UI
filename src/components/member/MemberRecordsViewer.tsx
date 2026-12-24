@@ -444,7 +444,7 @@ export function MemberRecordsViewer({
               {groups.length > 1 ? (
                 <span
                   aria-label="Swipe to see more financial cards"
-                  className="pointer-events-none absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-full bg-black/50 px-2.5 py-1.5 text-white shadow-sm md:hidden"
+                  className="pointer-events-none absolute right-2 top-3 z-10 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1.5 text-white shadow-sm"
                 >
                   <span className="text-base font-bold leading-none" aria-hidden="true">↔</span>
                   <span className="text-[10px] font-bold uppercase tracking-wide">Swipe</span>
