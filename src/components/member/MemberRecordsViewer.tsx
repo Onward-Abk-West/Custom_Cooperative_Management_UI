@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { Money } from "@/components/money/MoneyPopup";
 import { Avatar } from "./Avatar";
 import { MemberCard } from "./MemberCard";
@@ -267,7 +268,9 @@ export function MemberRecordsViewer({
 
   const trackRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(0);
-  // While a programmatic scroll (drop-down / arrows / dots) is running,
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressCardClickUntil = useRef(0);
+  // While a programmatic scroll (arrows / dots) is running,
   // ignore scroll events so the selection doesn't flicker through every
   // card on the way.
   const programmaticUntil = useRef(0);
@@ -311,6 +314,22 @@ export function MemberRecordsViewer({
     },
     [groups, step]
   );
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse") return;
+    pointerStart.current = { x: event.clientX, y: event.clientY };
+  }
+
+  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = pointerStart.current;
+    pointerStart.current = null;
+    if (!start || event.pointerType === "mouse") return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+    suppressCardClickUntil.current = Date.now() + 500;
+    goTo(active + (deltaX < 0 ? 1 : -1));
+  }
 
   const scopeGroup = scope.kind === "all" ? undefined : groups.find((g) => g.id === scope.id);
   const scopeCategory = scope.kind === "category" ? scope.category : null;
@@ -368,6 +387,17 @@ export function MemberRecordsViewer({
             <div
               ref={trackRef}
               onScroll={handleScroll}
+              onPointerDown={handlePointerDown}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={() => {
+                pointerStart.current = null;
+              }}
+              onClickCapture={(event) => {
+                if (Date.now() < suppressCardClickUntil.current) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }
+              }}
               role="region"
               aria-label="Financial records — swipe to see the next one"
               tabIndex={0}
@@ -393,6 +423,7 @@ export function MemberRecordsViewer({
                   expanded={expandedIds.includes(g.id)}
                   selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
                   onTap={() => {
+                    if (Date.now() < suppressCardClickUntil.current) return;
                     const isSelected = scope.kind !== "all" && scope.id === g.id;
                     if (!isSelected) goTo(i, { expand: true });
                     else toggleExpanded(g.id);
