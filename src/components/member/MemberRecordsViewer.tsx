@@ -443,11 +443,11 @@ export function MemberRecordsViewer({
               </div>
               {groups.length > 1 ? (
                 <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full bg-black/35 px-2 py-1 text-white shadow-sm md:hidden"
+                  aria-label="Swipe to see more financial cards"
+                  className="pointer-events-none absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-full bg-black/50 px-2.5 py-1.5 text-white shadow-sm md:hidden"
                 >
-                  <ChevronRightIcon className="h-4 w-4 animate-pulse" />
-                  <ChevronRightIcon className="-ml-2 h-4 w-4 opacity-60" />
+                  <span className="text-base font-bold leading-none" aria-hidden="true">↔</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wide">Swipe</span>
                 </span>
               ) : null}
             </div>
