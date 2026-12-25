@@ -395,57 +395,59 @@ export function MemberRecordsViewer({
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </p>
             ) : null}
-            <div
-              ref={trackRef}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              onTouchCancel={handleTouchEnd}
-              role="region"
-              aria-label="Financial records — swipe to see the next one"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight") {
-                  e.preventDefault();
-                  goTo(active + 1);
-                }
-                if (e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  goTo(active - 1);
-                }
-              }}
-              className="relative min-w-0 w-full overflow-hidden pb-1 outline-none"
-              style={{ touchAction: "pan-y" }}
-            >
+            <div className="relative min-w-0 w-full">
               <div
-                className="flex min-w-0 items-start transition-transform duration-300 ease-out md:grid md:grid-cols-2 md:gap-4 md:!transform-none"
-                style={{ transform: `translate3d(calc(-${active * 100}% + ${dragOffset}px), 0, 0)` }}
+                ref={trackRef}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchEnd}
+                role="region"
+                aria-label="Financial records — swipe to see the next one"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    goTo(active + 1);
+                  }
+                  if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    goTo(active - 1);
+                  }
+                }}
+                className="relative min-w-0 w-full max-w-full overflow-hidden pb-1 outline-none"
+                style={{ touchAction: "pan-y" }}
               >
-                {groups.map((g, i) => (
-                  <RecordCard
-                    key={g.id}
-                    group={g}
-                    holder={holder}
-                    holderPictureUrl={holderPictureUrl}
-                    selected={scope.kind !== "all" && scope.id === g.id}
-                    expanded={expandedIds.includes(g.id)}
-                    selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
-                    onTap={() => {
-                      const isSelected = scope.kind !== "all" && scope.id === g.id;
-                      if (!isSelected) goTo(i, { expand: true });
-                      else toggleExpanded(g.id);
-                    }}
-                    onSelectCategory={(category) =>
-                      category ? goTo(i, { category }) : goTo(i)
-                    }
-                  />
-                ))}
+                <div
+                  className="flex min-w-0 w-full items-start transition-transform duration-300 ease-out md:grid md:grid-cols-2 md:gap-4 md:!transform-none"
+                  style={{ transform: `translate3d(calc(-${active * 100}% + ${dragOffset}px), 0, 0)` }}
+                >
+                  {groups.map((g, i) => (
+                    <RecordCard
+                      key={g.id}
+                      group={g}
+                      holder={holder}
+                      holderPictureUrl={holderPictureUrl}
+                      selected={scope.kind !== "all" && scope.id === g.id}
+                      expanded={expandedIds.includes(g.id)}
+                      selectedCategory={scope.kind === "category" && scope.id === g.id ? scope.category : null}
+                      onTap={() => {
+                        const isSelected = scope.kind !== "all" && scope.id === g.id;
+                        if (!isSelected) goTo(i, { expand: true });
+                        else toggleExpanded(g.id);
+                      }}
+                      onSelectCategory={(category) =>
+                        category ? goTo(i, { category }) : goTo(i)
+                      }
+                    />
+                  ))}
+                </div>
               </div>
               {groups.length > 1 ? (
                 <span
                   data-testid="financial-card-swipe-badge"
                   aria-label="Swipe to see more financial cards"
-                  className="absolute right-2 top-3 z-10 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1.5 text-white shadow-sm"
+                  className="pointer-events-none absolute right-2 top-3 z-20 flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-1.5 text-white shadow-sm"
                 >
                   <span className="text-base font-bold leading-none" aria-hidden="true">↔</span>
                   <span className="text-[10px] font-bold uppercase tracking-wide">Swipe</span>
