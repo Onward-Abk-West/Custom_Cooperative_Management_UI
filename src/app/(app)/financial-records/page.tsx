@@ -59,7 +59,7 @@ export default function FinancialRecordsPage() {
       </div>
 
       {role === "admin" && ownSocietyId && permissions.hasPermission("financial.import") && (
-        <section className="max-w-3xl overflow-hidden rounded-xl border border-brand-line bg-surface-card">
+        <section className="w-full overflow-hidden rounded-xl border border-brand-line bg-surface-card">
           {duePeriods.length > 0 && (
             <div className="monthly-import-marquee border-b border-brand-gold/30 bg-brand-gold/15 px-3 py-2 text-xs font-semibold text-brand-ink" role="status" aria-live="polite">
               <div className="monthly-import-marquee__track">
@@ -309,7 +309,7 @@ function TransactionForm({
   }
 
   return (
-    <section className="w-full min-w-0 max-w-2xl rounded-2xl border border-brand-line bg-surface-card p-4 sm:p-6">
+    <section className="w-full min-w-0 rounded-2xl border border-brand-line bg-surface-card p-4 sm:p-6">
       <h2 className="font-heading text-lg font-bold text-heading">Record a transaction</h2>
 
       {created && (

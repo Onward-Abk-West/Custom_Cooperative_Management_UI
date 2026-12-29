@@ -174,6 +174,7 @@ export const NAV_ICONS: Record<string, (props: IconProps) => React.JSX.Element> 
   "/reports": ReportsIcon,
   "/financial-records/transactions": TransactionsIcon,
   "/audit-log": AuditIcon,
+  "/audit-trail": AuditIcon,
   "/settings": SettingsNavIcon,
 };
 

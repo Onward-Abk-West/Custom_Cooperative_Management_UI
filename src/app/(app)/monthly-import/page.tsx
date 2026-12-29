@@ -188,7 +188,7 @@ export default function MonthlyImportPage() {
         <p className="mt-1 max-w-3xl text-sm text-brand-ink/60">Import monthly transactions by membership number. Validate the workbook, review every row, then confirm the import.</p>
       </header>
 
-      <section className="max-w-3xl rounded-2xl border border-brand-gold/40 bg-brand-gold/10 p-4 text-sm text-brand-ink">
+      <section className="w-full rounded-2xl border border-brand-gold/40 bg-brand-gold/10 p-4 text-sm text-brand-ink">
         <p className="font-semibold">Date ranges are reserved after a successful validation.</p>
         <p className="mt-1">Upload only when the workbook is ready to confirm and import. A preview expires after 15 minutes.</p>
         <Button type="button" variant="outline" className="mt-3" disabled={busy !== null} onClick={downloadTemplate}>
@@ -196,7 +196,7 @@ export default function MonthlyImportPage() {
         </Button>
       </section>
 
-      <form onSubmit={handlePreview} className="max-w-3xl rounded-2xl border border-brand-line bg-surface-card p-5">
+      <form onSubmit={handlePreview} className="w-full rounded-2xl border border-brand-line bg-surface-card p-5">
         <h2 className="font-heading text-lg font-bold text-heading">Validate a monthly workbook</h2>
         <label htmlFor="monthly-period-month" className="mt-3 block text-sm font-semibold text-heading">Reporting month</label>
         <input id="monthly-period-month" type="month" value={periodMonth} onChange={(event) => {
@@ -215,7 +215,7 @@ export default function MonthlyImportPage() {
         <div className="mt-3">
           <label htmlFor="monthly-workbook" className="mb-1 block text-sm font-semibold text-heading">Workbook (.xlsx)</label>
           <input id="monthly-workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={periodReserved} onChange={(event) => { setFile(event.target.files?.[0] ?? null); setPreview(null); setResult(null); }} className="block w-full rounded-xl border border-brand-line bg-brand-line/20 p-3 text-sm text-brand-ink file:mr-3 file:rounded-full file:border-0 file:bg-brand-green file:px-4 file:py-2 file:font-semibold file:text-white disabled:opacity-60" />
-          <p className="mt-1 text-xs text-brand-ink/60">Required columns: Membership Number, Category, Amount, Transaction Date. Reference Number and Payment Method are optional.</p>
+          <p className="mt-1 text-xs text-brand-ink/60">Required columns: Membership Number, Category, Amount, Transaction Date. Loan Category is required for Loan Repayment rows. Reference Number and Payment Method are optional.</p>
         </div>
         <Button type="submit" className="mt-4" disabled={busy !== null || !file || periodReserved}>{busy === "preview" ? "Validating…" : periodReserved ? "Period reserved" : "Validate workbook"}</Button>
       </form>
@@ -223,7 +223,7 @@ export default function MonthlyImportPage() {
       {notice && <p role="status" className="max-w-3xl rounded-xl bg-brand-green/10 p-3 text-sm font-medium text-brand-green">{notice}</p>}
       {error && <p role="alert" className="max-w-3xl rounded-xl bg-status-bad/10 p-3 text-sm font-semibold text-status-bad">{error}</p>}
 
-      {preview && <section aria-live="polite" className="max-w-5xl rounded-2xl border border-brand-line bg-surface-card p-5">
+      {preview && <section aria-live="polite" className="w-full min-w-0 rounded-2xl border border-brand-line bg-surface-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-heading text-lg font-bold text-heading">Workbook review</h2>
@@ -235,10 +235,10 @@ export default function MonthlyImportPage() {
         {preview.items.length > 0 ? <div className="mt-4 overflow-x-auto rounded-xl border border-brand-line">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-brand-line/25 text-xs uppercase text-brand-ink/70"><tr>
-              <th className="p-3">Row</th><th className="p-3">Membership no.</th><th className="p-3">Category</th><th className="p-3">Amount</th><th className="p-3">Date</th><th className="p-3">Reference</th><th className="p-3">Payment</th><th className="p-3">Status / detail</th>
+              <th className="p-3">Row</th><th className="p-3">Membership no.</th><th className="p-3">Category</th><th className="p-3">Loan category</th><th className="p-3">Amount</th><th className="p-3">Date</th><th className="p-3">Reference</th><th className="p-3">Payment</th><th className="p-3">Status / detail</th>
             </tr></thead>
             <tbody>{preview.items.map((item) => <tr key={`${item.rowNumber}-${item.membershipNumber}`} className="border-t border-brand-line align-top">
-              <td className="p-3">{item.rowNumber}</td><td className="p-3"><MembershipNumber value={item.membershipNumber} template /></td><td className="p-3">{item.category || "—"}</td>
+              <td className="p-3">{item.rowNumber}</td><td className="p-3"><MembershipNumber value={item.membershipNumber} template /></td><td className="p-3">{item.category || "—"}</td><td className="p-3">{item.loanCategory || "—"}</td>
               <td className="p-3">{Number.isFinite(item.amount) ? <Money value={item.amount} label={item.category || "Transaction amount"} /> : "—"}</td><td className="p-3">{item.transactionDate || "—"}</td><td className="p-3">{item.referenceNumber || "—"}</td><td className="p-3">{item.paymentMethod || "—"}</td>
               <td className={`p-3 ${isInvalidKind(item.kind) ? "font-semibold text-status-bad" : "text-brand-ink"}`}>{kindLabel(item.kind)}{item.warnings?.length ? `: ${item.warnings.join("; ")}` : ""}</td>
             </tr>)}</tbody>

@@ -1,489 +1,93 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-} from "@/components/ui/Table";
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
 import { ApiError } from "@/lib/api-client";
-import {
-  listAuditLogs,
-  listOnwardAuditLogs,
-  type AuditLogEntryData,
-  type OnwardAuditLogEntryData,
-} from "@/lib/api/audit-logs";
+import { listAuditTrail, type AuditTrailEntry } from "@/lib/api/audit-trail";
 import { listSocieties, type SocietySummary } from "@/lib/api/societies";
+import { isSuperadmin, type Role } from "@/lib/roles";
 import { readSessionInfo } from "@/lib/session";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
 
 const DEFAULT_PAGE_SIZE = 25;
 
-/** Backend ActorRole strings this log can ever contain — "Developer
- * Superadmin" is deliberately absent: every Developer Superadmin event
- * is IsDeveloperPrivate and never appears here (see AuditService.cs and
- * OnwardAuditLogReader.cs on the backend). */
-const ROLE_FILTER_OPTIONS = ["Onward Superadmin", "Supervisor", "President", "Admin", "Member"];
-
-/**
- * Role-aware: a Developer Superadmin sees their own private trail,
- * filterable by society/date (below), via
- * GET /api/v1/developer-superadmin/audit-logs, while an Onward Superadmin
- * sees the separate, filterable, umbrella-wide log (society / role / date,
- * all by name — never a raw id) via GET /api/v1/onward-superadmin/audit-logs.
- * There is no role filter on the Developer Superadmin's own log — every
- * row there already has ActorRole "Developer Superadmin". See roles.ts's
- * NAV_ITEMS for why both roles reach this same route.
- */
-export default function AuditLogPage() {
-  const [role, setRole] = useState<"developer_superadmin" | "onward_superadmin" | null>(null);
-
+export default function AuditTrailPage() {
+  const [role, setRole] = useState<Role | null>(null);
   useEffect(() => {
     const session = readSessionInfo();
-    if (session?.role === "onward_superadmin" || session?.role === "developer_superadmin") {
-      setRole(session.role);
-    }
+    if (session?.role === "developer_superadmin" || session?.role === "onward_superadmin" || session?.role === "supervisor") setRole(session.role);
   }, []);
-
-  if (role === null) {
-    return <p className="text-sm text-brand-ink/60">Loading…</p>;
-  }
-
-  return role === "onward_superadmin" ? <OnwardAuditLogView /> : <DeveloperAuditLogView />;
+  if (!role) return <p className="text-sm text-brand-ink/60">Loading…</p>;
+  return <AuditTrailView role={role} />;
 }
 
-function DeveloperAuditLogView() {
+function AuditTrailView({ role }: { role: Role }) {
   const [societies, setSocieties] = useState<SocietySummary[]>([]);
   const [societyId, setSocietyId] = useState("");
+  const [action, setAction] = useState("");
+  const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = usePageSize(DEFAULT_PAGE_SIZE);
-  const [items, setItems] = useState<AuditLogEntryData[]>([]);
+  const [items, setItems] = useState<AuditTrailEntry[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    listSocieties(1, 100)
-      .then((response) => {
-        if (response.success && response.data) {
-          setSocieties(response.data.items);
-        }
-      })
-      .catch(() => {
-        // The filter bar still works society-blind if this fails.
-      });
-  }, []);
+    if (!isSuperadmin(role)) return;
+    listSocieties(1, 100).then((response) => {
+      if (response.success && response.data) setSocieties(response.data.items);
+    }).catch(() => undefined);
+  }, [role]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    listAuditLogs(
-      {
-        societyId: societyId || undefined,
-        fromUtc: fromDate ? `${fromDate}T00:00:00.000Z` : undefined,
-        toUtc: toDate ? `${toDate}T23:59:59.999Z` : undefined,
-      },
-      pageNumber,
-      pageSize
-    )
-      .then((response) => {
-        if (cancelled) return;
-        if (!response.success || !response.data) {
-          setError(response.message || "The audit log could not be loaded.");
-          return;
-        }
-        setItems(response.data.items);
-        setTotalPages(response.data.totalPages);
-        setTotalCount(response.data.totalCount);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(
-          err instanceof ApiError
-            ? err.message || "The audit log could not be loaded."
-            : "Could not reach the server. Please check your connection and try again."
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [societyId, fromDate, toDate, pageNumber, pageSize]);
+    listAuditTrail({
+      societyId: isSuperadmin(role) ? societyId : undefined,
+      action,
+      search,
+      fromUtc: fromDate ? `${fromDate}T00:00:00.000Z` : undefined,
+      toUtc: toDate ? `${toDate}T23:59:59.999Z` : undefined,
+    }, pageNumber, pageSize).then((response) => {
+      if (cancelled) return;
+      if (!response.success || !response.data) {
+        setError(response.message || "The audit trail could not be loaded.");
+        return;
+      }
+      setItems(response.data.items);
+      setTotalPages(response.data.totalPages);
+      setTotalCount(response.data.totalCount);
+    }).catch((err) => {
+      if (!cancelled) setError(err instanceof ApiError ? err.message || "The audit trail could not be loaded." : "Could not reach the server.");
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [role, societyId, action, search, fromDate, toDate, pageNumber, pageSize]);
 
-  const selectClassName =
-    "w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30";
-
-  function resetToFirstPage<T>(setter: (value: T) => void) {
-    return (value: T) => {
-      setPageNumber(1);
-      setter(value);
-    };
-  }
+  const inputClass = "w-full rounded-full border border-brand-line bg-brand-line/25 px-4 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/30";
+  const resetPage = (setter: (value: string) => void) => (value: string) => { setPageNumber(1); setter(value); };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-heading">Audit Log</h1>
-        <p className="mt-1 text-sm text-brand-ink/60">
-          Your own actions as Developer Superadmin — private to you.{" "}
-          {totalCount > 0 && `${totalCount} recorded event${totalCount === 1 ? "" : "s"}.`}
-        </p>
+    <div className="flex min-w-0 flex-col gap-6">
+      <header><h1 className="font-heading text-2xl font-bold text-heading">Audit Trail</h1><p className="mt-1 text-sm text-brand-ink/60">Recorded activity available to your assigned audit permission.</p></header>
+      <div className="grid min-w-0 gap-3 rounded-2xl border border-brand-line bg-surface-card p-4 sm:grid-cols-2 lg:grid-cols-5">
+        {isSuperadmin(role) && <label className="min-w-0 text-sm font-semibold text-heading">Society<select value={societyId} onChange={(e) => resetPage(setSocietyId)(e.target.value)} className={`${inputClass} mt-1`}><option value="">All permitted societies</option>{societies.map((society) => <option key={society.id} value={society.id}>{society.name}</option>)}</select></label>}
+        <label className="min-w-0 text-sm font-semibold text-heading">Action<input value={action} onChange={(e) => resetPage(setAction)(e.target.value)} placeholder="e.g. Member.Created" className={`${inputClass} mt-1`} /></label>
+        <label className="min-w-0 text-sm font-semibold text-heading">Search<input value={search} onChange={(e) => resetPage(setSearch)(e.target.value)} placeholder="Actor or entity" className={`${inputClass} mt-1`} /></label>
+        <label className="min-w-0 text-sm font-semibold text-heading">From<input type="date" value={fromDate} max={toDate || undefined} onChange={(e) => resetPage(setFromDate)(e.target.value)} className={`${inputClass} mt-1`} /></label>
+        <label className="min-w-0 text-sm font-semibold text-heading">To<input type="date" value={toDate} min={fromDate || undefined} onChange={(e) => resetPage(setToDate)(e.target.value)} className={`${inputClass} mt-1`} /></label>
       </div>
-
-      <div className="flex flex-wrap gap-3 rounded-2xl border border-brand-line bg-surface-card p-4">
-        <div className="min-w-0 w-full flex-1 sm:min-w-[180px]">
-          <label htmlFor="dev-audit-filter-society" className="mb-1 block text-sm font-semibold text-heading">
-            Society
-          </label>
-          <select
-            id="dev-audit-filter-society"
-            value={societyId}
-            onChange={(e) => resetToFirstPage(setSocietyId)(e.target.value)}
-            className={selectClassName}
-          >
-            <option value="">All societies</option>
-            {societies.map((society) => (
-              <option key={society.id} value={society.id}>
-                {society.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
-          <label htmlFor="dev-audit-filter-from" className="mb-1 block text-sm font-semibold text-heading">
-            From
-          </label>
-          <input
-            id="dev-audit-filter-from"
-            type="date"
-            value={fromDate}
-            max={toDate || undefined}
-            onChange={(e) => resetToFirstPage(setFromDate)(e.target.value)}
-            className={selectClassName}
-          />
-        </div>
-        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
-          <label htmlFor="dev-audit-filter-to" className="mb-1 block text-sm font-semibold text-heading">
-            To
-          </label>
-          <input
-            id="dev-audit-filter-to"
-            type="date"
-            value={toDate}
-            min={fromDate || undefined}
-            onChange={(e) => resetToFirstPage(setToDate)(e.target.value)}
-            className={selectClassName}
-          />
-        </div>
-        {(societyId || fromDate || toDate) && (
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={() => {
-                setPageNumber(1);
-                setSocietyId("");
-                setFromDate("");
-                setToDate("");
-              }}
-              className="rounded-full border border-brand-line px-4 py-3 text-sm font-medium text-brand-ink/70 transition hover:bg-brand-line/25"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-status-bad">
-          {error}
-        </p>
+      {error && <p role="alert" className="rounded-xl bg-status-bad/10 p-3 text-sm font-semibold text-status-bad">{error}</p>}
+      {loading ? <div className="rounded-2xl border border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">Loading audit trail…</div> : items.length === 0 && !error ? <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">No audit events match these filters.</div> : (
+        <Table><TableHead><TableRow><TableHeaderCell>Occurred</TableHeaderCell><TableHeaderCell>Actor</TableHeaderCell><TableHeaderCell>Action</TableHeaderCell><TableHeaderCell>Entity</TableHeaderCell><TableHeaderCell>Society</TableHeaderCell></TableRow></TableHead><TableBody>{items.map((entry) => <TableRow key={entry.id}><TableCell className="whitespace-nowrap">{new Date(entry.occurredAtUtc).toLocaleString()}</TableCell><TableCell><div className="flex flex-col"><span className="font-medium">{entry.actorName || "Unknown"}</span><span className="text-xs text-brand-ink/50">{entry.actorRole}</span></div></TableCell><TableCell>{entry.action}</TableCell><TableCell><div className="flex flex-col"><span>{entry.affectedEntityName || entry.affectedEntityType}</span><span className="text-xs text-brand-ink/50">{entry.affectedEntityType}</span></div></TableCell><TableCell>{entry.societyName || "—"}</TableCell></TableRow>)}</TableBody></Table>
       )}
-
-      {loading ? (
-        <div className="rounded-2xl border border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
-          Loading audit log…
-        </div>
-      ) : items.length === 0 && !error ? (
-        <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
-          No audit events match these filters.
-        </div>
-      ) : (
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>Occurred</TableHeaderCell>
-              <TableHeaderCell>Actor</TableHeaderCell>
-              <TableHeaderCell>Action</TableHeaderCell>
-              <TableHeaderCell>Entity</TableHeaderCell>
-              <TableHeaderCell>Society</TableHeaderCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {items.map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell className="whitespace-nowrap">
-                  {new Date(entry.occurredAtUtc).toLocaleString()}
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-medium">{entry.actorName || "Unknown"}</span>
-                    <span className="text-xs text-brand-ink/50">{entry.actorRole}</span>
-                  </div>
-                </TableCell>
-                <TableCell>{entry.action}</TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span>{entry.affectedEntityName || entry.affectedEntityType}</span>
-                    {entry.affectedEntityName && (
-                      <span className="text-xs text-brand-ink/50">{entry.affectedEntityType}</span>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>{entry.societyName || "—"}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-
-      <Pagination pageNumber={pageNumber} pageSize={pageSize} totalCount={totalCount} totalPages={totalPages} onPageChange={setPageNumber} onPageSizeChange={(size) => { setPageSize(size); setPageNumber(1); }} />
-    </div>
-  );
-}
-
-function OnwardAuditLogView() {
-  const [societies, setSocieties] = useState<SocietySummary[]>([]);
-  const [societyId, setSocietyId] = useState("");
-  const [actorRole, setActorRole] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-
-  const [pageNumber, setPageNumber] = useState(1);
-  const [pageSize, setPageSize] = usePageSize(DEFAULT_PAGE_SIZE);
-  const [items, setItems] = useState<OnwardAuditLogEntryData[]>([]);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    listSocieties(1, 100)
-      .then((response) => {
-        if (response.success && response.data) {
-          setSocieties(response.data.items);
-        }
-      })
-      .catch(() => {
-        // The filter bar still works society-blind if this fails.
-      });
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    listOnwardAuditLogs(
-      {
-        societyId: societyId || undefined,
-        role: actorRole || undefined,
-        fromUtc: fromDate ? `${fromDate}T00:00:00.000Z` : undefined,
-        toUtc: toDate ? `${toDate}T23:59:59.999Z` : undefined,
-      },
-      pageNumber,
-      pageSize
-    )
-      .then((response) => {
-        if (cancelled) return;
-        if (!response.success || !response.data) {
-          setError(response.message || "The audit log could not be loaded.");
-          return;
-        }
-        setItems(response.data.items);
-        setTotalPages(response.data.totalPages);
-        setTotalCount(response.data.totalCount);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(
-          err instanceof ApiError
-            ? err.message || "The audit log could not be loaded."
-            : "Could not reach the server. Please check your connection and try again."
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [societyId, actorRole, fromDate, toDate, pageNumber, pageSize]);
-
-  const selectClassName =
-    "w-full rounded-full border border-brand-line bg-brand-line/25 px-5 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:bg-brand-cream focus:ring-2 focus:ring-brand-gold/30";
-
-  function resetToFirstPage<T>(setter: (value: T) => void) {
-    return (value: T) => {
-      setPageNumber(1);
-      setter(value);
-    };
-  }
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-2xl font-bold text-heading">Audit Log</h1>
-        <p className="mt-1 text-sm text-brand-ink/60">
-          Activity across every society.{" "}
-          {totalCount > 0 && `${totalCount} recorded event${totalCount === 1 ? "" : "s"}.`}
-        </p>
-      </div>
-
-      <div className="flex flex-wrap gap-3 rounded-2xl border border-brand-line bg-surface-card p-4">
-        <div className="min-w-0 w-full flex-1 sm:min-w-[180px]">
-          <label htmlFor="audit-filter-society" className="mb-1 block text-sm font-semibold text-heading">
-            Society
-          </label>
-          <select
-            id="audit-filter-society"
-            value={societyId}
-            onChange={(e) => resetToFirstPage(setSocietyId)(e.target.value)}
-            className={selectClassName}
-          >
-            <option value="">All societies</option>
-            {societies.map((society) => (
-              <option key={society.id} value={society.id}>
-                {society.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="min-w-0 w-full flex-1 sm:min-w-[160px]">
-          <label htmlFor="audit-filter-role" className="mb-1 block text-sm font-semibold text-heading">
-            Role
-          </label>
-          <select
-            id="audit-filter-role"
-            value={actorRole}
-            onChange={(e) => resetToFirstPage(setActorRole)(e.target.value)}
-            className={selectClassName}
-          >
-            <option value="">All roles</option>
-            {ROLE_FILTER_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
-          <label htmlFor="audit-filter-from" className="mb-1 block text-sm font-semibold text-heading">
-            From
-          </label>
-          <input
-            id="audit-filter-from"
-            type="date"
-            value={fromDate}
-            max={toDate || undefined}
-            onChange={(e) => resetToFirstPage(setFromDate)(e.target.value)}
-            className={selectClassName}
-          />
-        </div>
-        <div className="min-w-0 w-full flex-1 sm:min-w-[150px]">
-          <label htmlFor="audit-filter-to" className="mb-1 block text-sm font-semibold text-heading">
-            To
-          </label>
-          <input
-            id="audit-filter-to"
-            type="date"
-            value={toDate}
-            min={fromDate || undefined}
-            onChange={(e) => resetToFirstPage(setToDate)(e.target.value)}
-            className={selectClassName}
-          />
-        </div>
-        {(societyId || actorRole || fromDate || toDate) && (
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={() => {
-                setPageNumber(1);
-                setSocietyId("");
-                setActorRole("");
-                setFromDate("");
-                setToDate("");
-              }}
-              className="rounded-full border border-brand-line px-4 py-3 text-sm font-medium text-brand-ink/70 transition hover:bg-brand-line/25"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <p role="alert" className="text-sm font-semibold text-status-bad">
-          {error}
-        </p>
-      )}
-
-      {loading ? (
-        <div className="rounded-2xl border border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
-          Loading audit log…
-        </div>
-      ) : items.length === 0 && !error ? (
-        <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">
-          No audit events match these filters.
-        </div>
-      ) : (
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>Occurred</TableHeaderCell>
-              <TableHeaderCell>Actor</TableHeaderCell>
-              <TableHeaderCell>Action</TableHeaderCell>
-              <TableHeaderCell>Entity</TableHeaderCell>
-              <TableHeaderCell>Society</TableHeaderCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {items.map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell className="whitespace-nowrap">
-                  {new Date(entry.occurredAtUtc).toLocaleString()}
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-medium">{entry.actorName || "Unknown"}</span>
-                    <span className="text-xs text-brand-ink/50">{entry.actorRole}</span>
-                  </div>
-                </TableCell>
-                <TableCell>{entry.action}</TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span>{entry.affectedEntityName || entry.affectedEntityType}</span>
-                    {entry.affectedEntityName && (
-                      <span className="text-xs text-brand-ink/50">{entry.affectedEntityType}</span>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>{entry.societyName || "—"}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-
       <Pagination pageNumber={pageNumber} pageSize={pageSize} totalCount={totalCount} totalPages={totalPages} onPageChange={setPageNumber} onPageSizeChange={(size) => { setPageSize(size); setPageNumber(1); }} />
     </div>
   );

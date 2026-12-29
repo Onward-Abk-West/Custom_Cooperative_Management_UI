@@ -110,7 +110,7 @@ export function AppShell({
           )}
 
           <main
-            className={`mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 ${
+            className={`min-w-0 w-full flex-1 px-4 sm:px-5 lg:px-8 ${
               showMobileTabs
                 ? isMember
                   ? "pb-32 pt-0 md:pb-6 md:pt-6"

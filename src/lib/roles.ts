@@ -149,16 +149,13 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
-    label: "Audit Log",
-    href: "/audit-log",
-    // Developer Superadmin sees its own private trail
-    // (DeveloperSuperadminAuditLogsController); Onward Superadmin sees a
-    // separate, filterable, umbrella-wide log
-    // (OnwardSuperadminAuditLogsController) that deliberately excludes
-    // the Developer Superadmin's private events — see (app)/audit-log/
-    // page.tsx, which picks the endpoint per session.role.
-    roles: ["developer_superadmin", "onward_superadmin"],
-    permission: "audit.view-all",
+    label: "Audit Trail",
+    href: "/audit-trail",
+    // The API scopes the response to the caller's society and permission.
+    // Superadmins can use the same endpoint with their permitted society
+    // context; supervisors can see their own society when audit.view is set.
+    roles: ["developer_superadmin", "onward_superadmin", "supervisor"],
+    permission: "audit.view",
   },
 ];
 
@@ -172,7 +169,8 @@ export function navItemsForRole(role: Role, permissionKeys?: ReadonlySet<string>
     (item.permission === "financial.records.view" && permissionKeys.has("financial.view")) ||
     (item.permission === "society.settings.update" && permissionKeys.has("society.settings")) ||
     (item.permission === "pin-resets.view" && permissionKeys.has("pin-resets.manage")) ||
-    (item.permission === "profile-requests.view" && permissionKeys.has("profile-requests.manage"));
+    (item.permission === "profile-requests.view" && permissionKeys.has("profile-requests.manage")) ||
+    (item.permission === "audit.view" && permissionKeys.has("audit.view-all"));
   return NAV_ITEMS.filter((item) => (item.roles === "all" || item.roles.includes(role)) && canSee(item))
     .map((item) => ({
       ...item,

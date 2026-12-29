@@ -86,7 +86,7 @@ function RecordCard({
         if ((e.target as HTMLElement).closest("button, a")) return;
         onTap();
       }}
-      className={`relative flex min-h-[11.5rem] w-full min-w-0 max-w-none basis-full shrink-0 cursor-pointer flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:max-w-none md:basis-auto md:shrink md:ring-offset-2 md:ring-offset-brand-cream ${
+      className={`relative box-border flex min-h-[11.5rem] w-full min-w-0 max-w-full flex-none cursor-pointer flex-col overflow-hidden rounded-3xl p-5 text-white shadow-md transition-shadow md:w-auto md:max-w-none md:flex-initial md:ring-offset-2 md:ring-offset-brand-cream ${
         selected ? "md:ring-2 md:ring-brand-gold" : ""
       }`}
       style={{ background: GROUP_BACKGROUND[group.id] }}
@@ -415,11 +415,11 @@ export function MemberRecordsViewer({
                     goTo(active - 1);
                   }
                 }}
-                className="relative min-w-0 w-full max-w-full overflow-hidden pb-1 outline-none"
+                className="relative box-border min-w-0 w-full max-w-full overflow-hidden pb-1 outline-none"
                 style={{ touchAction: "pan-y" }}
               >
                 <div
-                  className="flex min-w-0 w-full items-start transition-transform duration-300 ease-out md:grid md:grid-cols-2 md:gap-4 md:!transform-none"
+                  className="flex min-w-0 w-full items-start gap-0 transition-transform duration-300 ease-out md:grid md:grid-cols-2 md:gap-4 md:!transform-none"
                   style={{ transform: `translate3d(calc(-${active * 100}% + ${dragOffset}px), 0, 0)` }}
                 >
                   {groups.map((g, i) => (

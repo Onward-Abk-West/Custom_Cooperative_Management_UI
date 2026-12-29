@@ -95,7 +95,7 @@ export default function MemberDetailPage({
   const displayName = profile.name || profile.email || profile.phoneNumber || "Member";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-6">
       <div>
         <Link href="/members" className="text-sm font-medium text-brand-gold-dark hover:underline">
           ← Look up another member
@@ -142,7 +142,7 @@ export default function MemberDetailPage({
         />
       </section>
 
-      {role && role !== "member" && <MemberLoanSummary key={memberId} role={role} societyId={profile.societyId} memberId={memberId} />}
+      {role && role !== "member" && <MemberLoanSummary key={memberId} role={role} societyId={profile.societyId} memberId={memberId} memberName={displayName} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <MemberProfileEditor key={profile.userId} profile={profile} role={role} onChanged={setProfile} />

@@ -64,6 +64,7 @@ export interface MonthlyImportPreviewItem {
   membershipNumber: string;
   referenceNumber: string | null;
   category: string | null;
+  loanCategory: string | null;
   amount: number;
   transactionDate: string;
   paymentMethod: PaymentMethod | null;

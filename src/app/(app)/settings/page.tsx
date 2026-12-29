@@ -120,7 +120,7 @@ export default function SettingsPage() {
   if (role && role !== "member") return <StaffSettings role={role} societyId={isSuperadmin(role) ? societyId : session?.societyId ?? ""} />;
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl items-start gap-4 md:grid-cols-2">
+    <div className="grid w-full min-w-0 items-start gap-4 md:grid-cols-2">
       {/* `contents` on phones keeps the pinned header sticking to the page, not to this wrapper. */}
       <div className="contents md:col-span-2 md:block">
         <MemberPageHeader title="Settings" subtitle="Your account and this device" />
@@ -251,7 +251,7 @@ function StaffSettings({ role, societyId }: { role: Role; societyId: string }) {
   }, [canEditOwnProfile]);
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl items-start gap-4">
+    <div className="grid w-full min-w-0 items-start gap-4">
       <MemberPageHeader title="Settings" subtitle="Society configuration and access" />
       {canEditOwnProfile && (profile ? (
         <MemberProfileEditor profile={profile} role={role} isSelf onChanged={setProfile} />

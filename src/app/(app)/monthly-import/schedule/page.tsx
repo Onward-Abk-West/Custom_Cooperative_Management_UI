@@ -70,7 +70,7 @@ export default function MonthlyImportSchedulePage() {
       <h1 className="font-heading text-2xl font-bold text-heading">Schedule</h1>
       <p className="mt-1 max-w-3xl text-sm text-brand-ink/60">Set the submission window for the previous month&apos;s transaction workbook. Admins see a due notice when the window opens.</p>
     </header>
-    <form onSubmit={submit} className="max-w-3xl rounded-2xl border border-brand-line bg-surface-card p-5">
+    <form onSubmit={submit} className="w-full rounded-2xl border border-brand-line bg-surface-card p-5">
       <h2 className="font-heading text-lg font-bold text-heading">Submission window</h2>
       <label className="mt-3 flex items-center justify-between gap-4 rounded-xl bg-brand-line/10 p-3"><span><span className="block text-sm font-semibold text-heading">Monthly Schedule: {scheduleEnabled ? "Enabled" : "Disabled"}</span><span className="block text-xs text-brand-ink/60">When disabled, due reminders pause. Previous months can still be imported manually.</span></span><input aria-label="Enable monthly upload schedule" type="checkbox" role="switch" checked={scheduleEnabled} onChange={(event) => setScheduleEnabled(event.target.checked)} className="h-5 w-5 accent-brand-green" /></label>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -80,9 +80,9 @@ export default function MonthlyImportSchedulePage() {
       <label className="mt-4 flex items-start gap-3 text-sm text-brand-ink"><input type="checkbox" checked={repeatMonthly} onChange={(event) => setRepeatMonthly(event.target.checked)} className="mt-1 accent-brand-green" /><span><span className="font-semibold text-heading">Repeat for subsequent months</span><span className="block text-xs text-brand-ink/60">When off, this schedule applies to the next reporting month only.</span></span></label>
       <Button type="submit" className="mt-4" disabled={saving || loading}>{saving ? "Saving…" : "Save schedule"}</Button>
     </form>
-    {notice && <p role="status" className="max-w-3xl rounded-xl bg-brand-green/10 p-3 text-sm font-medium text-brand-green">{notice}</p>}
-    {error && <p role="alert" className="max-w-3xl rounded-xl bg-status-bad/10 p-3 text-sm font-semibold text-status-bad">{error}</p>}
-    {schedule?.configured && <section className="max-w-3xl rounded-2xl border border-brand-line bg-surface-card p-5 text-sm text-brand-ink">
+    {notice && <p role="status" className="w-full rounded-xl bg-brand-green/10 p-3 text-sm font-medium text-brand-green">{notice}</p>}
+    {error && <p role="alert" className="w-full rounded-xl bg-status-bad/10 p-3 text-sm font-semibold text-status-bad">{error}</p>}
+    {schedule?.configured && <section className="w-full rounded-2xl border border-brand-line bg-surface-card p-5 text-sm text-brand-ink">
       <h2 className="font-semibold text-heading">Current schedule</h2>
       <p className="mt-1">Days {schedule.windowStartDay}–{schedule.windowEndDay} each month{schedule.repeatMonthly ? ", repeating monthly." : ", one time only."}</p>
       <p className="mt-2 text-xs text-brand-ink/60">The window is checked against the local calendar. Days beyond a month&apos;s last day fall on that month&apos;s final day.</p>

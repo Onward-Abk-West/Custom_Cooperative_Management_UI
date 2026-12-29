@@ -48,7 +48,7 @@ export function MemberHome({ fallbackName }: { fallbackName?: string }) {
   const contact = [profile?.email, profile?.phoneNumber].filter(Boolean);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 md:gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-4 md:gap-6">
       <MemberPageHeader
         title={firstName ? `Hi, ${firstName}` : "My records"}
         subtitle="Your profile and financial records"

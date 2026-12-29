@@ -60,7 +60,7 @@ export default function RecordsPage() {
   }, []);
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl items-start gap-4 md:grid-cols-2">
+    <div className="grid w-full min-w-0 items-start gap-4 md:grid-cols-2">
       {/* `contents` on phones keeps the pinned header sticking to the page, not to this wrapper. */}
       <div className="contents md:col-span-2 md:block">
         <MemberPageHeader
