@@ -27,6 +27,7 @@ import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import { getMemberDeletionSettings, updateMemberDeletionSettings } from "@/lib/api/member-deletion";
+import { ApiError } from "@/lib/api-client";
 
 /** One tappable / informational row inside a settings card. */
 function SettingsRow({
@@ -297,7 +298,11 @@ function MemberDeletionSetting({ societyId }: { societyId: string }) {
       const response = await updateMemberDeletionSettings(societyId, !enabled);
       if (!response.success || !response.data) { setError(response.message || "Could not save the setting."); return; }
       setEnabled(response.data.enabled);
-    } catch { setError("Could not save the setting."); } finally { setBusy(false); }
+    } catch (error) {
+      setError(error instanceof ApiError
+        ? `Could not save the setting (${error.status}): ${error.message}`
+        : "Could not save the setting.");
+    } finally { setBusy(false); }
   }
   return <MemberCard icon={<ShieldIcon className="h-6 w-6" />} title="Member deletion" subtitle="Superadmin-only society control">
     <div className="flex items-center justify-between gap-4 border-t border-brand-line/70 pt-4">
