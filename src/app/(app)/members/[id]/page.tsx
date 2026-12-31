@@ -21,7 +21,9 @@ import {
   type MemberCredentialScope,
 } from "@/lib/api/member-temporary-credentials";
 import { useSessionInfo } from "@/lib/use-session-info";
-import type { Role } from "@/lib/roles";
+import { isSuperadmin, type Role } from "@/lib/roles";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
+import { archiveMember } from "@/lib/api/member-deletion";
 
 type MemberManagementScope = "supervisor" | "developer-superadmin" | "onward-superadmin";
 
@@ -53,6 +55,12 @@ export default function MemberDetailPage({
   const { session } = useSessionInfo();
   const role = session?.role ?? null;
   const scope = managementScopeForRole(role);
+  const permissions = useSocietyPermissions(profile?.societyId ?? "", Boolean(role && profile));
+  const canUpdateMember = Boolean(role && (isSuperadmin(role) || permissions.hasPermission("members.update")));
+  const canChangeMemberStatus = Boolean(role && (isSuperadmin(role) || permissions.hasPermission("members.status.update")));
+  const canReissueCredentials = Boolean(role && (isSuperadmin(role) || permissions.hasPermission("members.credentials.reissue")));
+  const canSubmitProfileRequest = Boolean(role && (isSuperadmin(role) || permissions.hasPermission("profile-requests.submit")));
+  const canDeleteMember = Boolean(role && (isSuperadmin(role) || permissions.hasPermission("members.delete")));
 
   useEffect(() => {
     let cancelled = false;
@@ -145,19 +153,19 @@ export default function MemberDetailPage({
       {role && role !== "member" && <MemberLoanSummary key={memberId} role={role} societyId={profile.societyId} memberId={memberId} memberName={displayName} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <MemberProfileEditor key={profile.userId} profile={profile} role={role} onChanged={setProfile} />
-        {role === "admin" && profile.roles.every((value) => value === "Member") && <ReissueCredentialCard key={profile.userId} scope="admin" societyId={profile.societyId} memberId={memberId} />}
+        <MemberProfileEditor key={profile.userId} profile={profile} role={role} permissionGranted={canUpdateMember} canSubmitRequest={canSubmitProfileRequest} onChanged={setProfile} />
+        {role === "admin" && profile.roles.every((value) => value === "Member") && canReissueCredentials && <ReissueCredentialCard key={profile.userId} scope="admin" societyId={profile.societyId} memberId={memberId} />}
 
         {scope && (
           <div className="flex flex-col gap-6">
-            <MemberStatusCard
+            {canChangeMemberStatus && <MemberStatusCard
               scope={scope}
               societyId={profile.societyId}
               memberId={memberId}
               currentStatus={profile.status}
               onChanged={(status) => setProfile((p) => (p ? { ...p, status } : p))}
-            />
-            <ReissueCredentialCard key={profile.userId} scope={scope} societyId={profile.societyId} memberId={memberId} />
+            />}
+            {canReissueCredentials && <ReissueCredentialCard key={profile.userId} scope={scope} societyId={profile.societyId} memberId={memberId} />}
             <div className="rounded-2xl border border-dashed border-brand-line bg-surface-card p-5 text-sm text-brand-ink/70">
               Assign or revoke this member&apos;s Supervisor, President or Admin role from{" "}
               <Link href="/assign-roles" className="font-medium text-brand-gold-dark hover:underline">
@@ -167,9 +175,32 @@ export default function MemberDetailPage({
             </div>
           </div>
         )}
+        {canDeleteMember && <MemberArchiveCard societyId={profile.societyId} memberId={memberId} memberName={displayName} onArchived={() => setProfile((current) => current ? { ...current, status: "Retired/Exited" } : current)} />}
       </div>
     </div>
   );
+}
+
+function MemberArchiveCard({ societyId, memberId, memberName, onArchived }: { societyId: string; memberId: string; memberName: string; onArchived: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function handleArchive() {
+    if (!await confirmAction("Archive this member?", `This will deactivate ${memberName} and revoke active sessions. Financial, loan, and audit history will be preserved.`, "Archive member")) return;
+    setBusy(true); setError(null);
+    try {
+      const response = await archiveMember(societyId, memberId);
+      if (!response.success) { setError(response.message || "The member could not be archived."); return; }
+      onArchived();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not reach the server.");
+    } finally { setBusy(false); }
+  }
+  return <section className="rounded-2xl border border-status-bad/30 bg-surface-card p-5">
+    <h2 className="font-heading text-lg font-bold text-status-bad">Archive member</h2>
+    <p className="mt-1 text-sm text-brand-ink/60">Archives the member instead of physically deleting records, so financial and audit history remains intact.</p>
+    <Button type="button" variant="outline" className="mt-4 border-status-bad/50 text-status-bad" disabled={busy} onClick={handleArchive}>{busy ? "Archiving…" : "Archive member"}</Button>
+    {error && <p role="alert" className="mt-2 text-sm font-semibold text-status-bad">{error}</p>}
+  </section>;
 }
 
 function MemberStatusCard({

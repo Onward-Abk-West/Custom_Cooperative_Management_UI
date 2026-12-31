@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { getCurrentUserPermissions } from "@/lib/api/permissions";
+import { PERMISSION_DEPENDENCIES } from "@/lib/roles";
 
 export function useSocietyPermissions(societyId: string, enabled = true) {
   const [keys, setKeys] = useState<string[]>([]);
@@ -38,17 +39,7 @@ export function useSocietyPermissions(societyId: string, enabled = true) {
   }, [enabled, societyId]);
 
   const permissionSet = useMemo(() => new Set(keys), [keys]);
-  const legacyAliases: Record<string, string[]> = {
-    "members.manage": ["members.create", "members.update", "members.status.update", "members.credentials.reissue"],
-    "financial.view": ["financial.records.view", "financial.summary.view"],
-    "financial.create": ["financial.transactions.create", "financial.transactions.update"],
-    "financial.configure": ["financial.categories.configure"],
-    "loans.manage": ["loans.create", "loans.disburse", "loans.repay", "loans.documents.view"],
-    "pin-resets.manage": ["pin-resets.view", "pin-resets.approve", "pin-resets.reject"],
-    "profile-requests.manage": ["profile-requests.view", "profile-requests.approve", "profile-requests.reject"],
-    "society.settings": ["society.settings.view", "society.settings.update"],
-  };
   const hasPermission = (key: string) => permissionSet.has(key) ||
-    (legacyAliases[key] ?? []).some(alias => permissionSet.has(alias));
+    [...permissionSet].some(assigned => (PERMISSION_DEPENDENCIES[assigned] ?? []).includes(key));
   return { loading, error, permissionKeys: keys, hasPermission };
 }

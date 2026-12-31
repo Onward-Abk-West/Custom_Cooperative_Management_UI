@@ -24,6 +24,26 @@ export interface AuditTrailServiceOption {
   name: string;
 }
 
+// Temporary compatibility catalog for an API deployment that has not yet
+// exposed /audit-trail/services and /audit-trail/actions. The API remains the
+// source of truth whenever those endpoints are available.
+export const AUDIT_TRAIL_CATALOG_FALLBACK: Record<string, string[]> = {
+  Authentication: ["Authentication.DeveloperSuperadminProvisioned", "Authentication.PinResetRequested", "Authentication.PinResetAuthorized", "Authentication.PinResetCompleted", "Authentication.PinResetRejected"],
+  FinancialImports: ["MonthlyFinancialImport.Previewed", "MonthlyTransactionUpload.Completed", "FinancialImportPeriod.Completed", "FinancialImportPeriod.Reopened", "MonthlyFinancialImportSchedule.Configured", "MonthlyFinancialImportSchedule.Updated"],
+  FinancialRecords: ["FinancialRecords.MemberExported", "FinancialRecords.SocietyExported"],
+  FinancialTransactions: ["FinancialTransaction.Created", "FinancialTransaction.Updated"],
+  Loans: ["LoanForm.Uploaded", "Loan.Created", "Loan.Disbursed", "Loan.RepaymentRecorded", "ImportedLoan.RepaymentRecorded"],
+  MemberImports: ["DgtImport.Completed", "MemberImport.Enabled", "MemberImport.Previewed", "MemberImport.Revalidated", "MemberImport.Completed", "MemberImport.ErrorsExported"],
+  Members: ["Member.Created", "Member.ContactNormalized", "Member.ProfileUpdated", "Member.StatusChanged", "Member.Archived", "Member.TemporaryCredentialReissued", "Member.ProfileUpdateRequested", "Member.ProfileUpdateApproved", "Member.ProfileUpdateRejected", "ProfilePicture.Changed", "ProfilePicture.Removed"],
+  Reports: ["Report.Exported"],
+  Roles: ["Role.Assigned", "Role.Revoked", "SocietyRolePermissions.Changed"],
+  Societies: ["Society.Created", "Society.CodeAssigned", "Society.LoanBalanceSettingsUpdated"],
+};
+
+export const AUDIT_TRAIL_FALLBACK_SERVICES: AuditTrailServiceOption[] = Object.keys(AUDIT_TRAIL_CATALOG_FALLBACK)
+  .sort()
+  .map((key) => ({ key, name: key.replace(/([a-z])([A-Z])/g, "$1 $2") }));
+
 export interface AuditTrailPage {
   items: AuditTrailEntry[];
   pageNumber: number;

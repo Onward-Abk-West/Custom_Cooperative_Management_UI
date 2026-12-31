@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
 import { ApiError } from "@/lib/api-client";
-import { listAuditTrail, listAuditTrailActions, listAuditTrailServices, type AuditTrailEntry, type AuditTrailServiceOption } from "@/lib/api/audit-trail";
+import { AUDIT_TRAIL_CATALOG_FALLBACK, AUDIT_TRAIL_FALLBACK_SERVICES, listAuditTrail, listAuditTrailActions, listAuditTrailServices, type AuditTrailEntry, type AuditTrailServiceOption } from "@/lib/api/audit-trail";
 import { listSocieties, type SocietySummary } from "@/lib/api/societies";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { readSessionInfo } from "@/lib/session";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePageSize } from "@/lib/use-page-size";
+import { useSessionInfo } from "@/lib/use-session-info";
+import { useSocietyPermissions } from "@/lib/use-society-permissions";
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -38,18 +40,23 @@ function AuditTrailView({ role }: { role: Role }) {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { session, ready } = useSessionInfo();
+  const permissionSocietyId = isSuperadmin(role) ? societyId : session?.societyId ?? "";
+  const permissions = useSocietyPermissions(permissionSocietyId, Boolean(permissionSocietyId));
 
   useEffect(() => {
     listAuditTrailServices().then((response) => {
-      if (response.success && response.data) setServices(response.data);
-    }).catch(() => undefined);
+      if (response.success && response.data?.length) setServices(response.data);
+      else setServices(AUDIT_TRAIL_FALLBACK_SERVICES);
+    }).catch(() => setServices(AUDIT_TRAIL_FALLBACK_SERVICES));
   }, []);
 
   useEffect(() => {
     setAction("");
     listAuditTrailActions(owningService || undefined).then((response) => {
       if (response.success && response.data) setActions(response.data.actions);
-    }).catch(() => setActions([]));
+      else setActions(owningService ? AUDIT_TRAIL_CATALOG_FALLBACK[owningService] ?? [] : Object.values(AUDIT_TRAIL_CATALOG_FALLBACK).flat());
+    }).catch(() => setActions(owningService ? AUDIT_TRAIL_CATALOG_FALLBACK[owningService] ?? [] : Object.values(AUDIT_TRAIL_CATALOG_FALLBACK).flat()));
   }, [owningService]);
 
   useEffect(() => {
@@ -75,9 +82,18 @@ function AuditTrailView({ role }: { role: Role }) {
         setError(response.message || "The audit trail could not be loaded.");
         return;
       }
-      setItems(response.data.items);
-      setTotalPages(response.data.totalPages);
-      setTotalCount(response.data.totalCount);
+      const normalizedItems = response.data.items.map((entry) => ({
+        ...entry,
+        owningService: entry.owningService || Object.entries(AUDIT_TRAIL_CATALOG_FALLBACK)
+          .find(([, serviceActions]) => serviceActions.includes(entry.action))?.[0] || null,
+      }));
+      const legacyApi = response.data.items.every((entry) => !entry.owningService);
+      const visibleItems = legacyApi && owningService
+        ? normalizedItems.filter((entry) => entry.owningService === owningService)
+        : normalizedItems;
+      setItems(visibleItems);
+      setTotalPages(legacyApi && owningService ? 1 : response.data.totalPages);
+      setTotalCount(legacyApi && owningService ? visibleItems.length : response.data.totalCount);
     }).catch((err) => {
       if (!cancelled) setError(err instanceof ApiError ? err.message || "The audit trail could not be loaded." : "Could not reach the server.");
     }).finally(() => {
@@ -88,6 +104,9 @@ function AuditTrailView({ role }: { role: Role }) {
 
   const inputClass = "w-full rounded-full border border-brand-line bg-brand-line/25 px-4 py-3 text-sm text-brand-ink outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/30";
   const resetPage = (setter: (value: string) => void) => (value: string) => { setPageNumber(1); setter(value); };
+
+  if (!isSuperadmin(role) && (!ready || permissions.loading)) return <p className="text-sm text-brand-ink/60">Loading audit permissions…</p>;
+  if (!isSuperadmin(role) && !permissions.hasPermission("audit.view")) return <p role="alert" className="rounded-2xl border border-brand-line bg-surface-card p-6 text-sm text-brand-ink/60">You do not have permission to view the Audit Trail for this society.</p>;
 
   return (
     <div className="flex min-w-0 flex-col gap-6">

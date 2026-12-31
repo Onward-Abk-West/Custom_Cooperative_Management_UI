@@ -26,6 +26,7 @@ import { LoanBalanceConfiguration } from "@/components/dashboard/LoanBalanceConf
 import { useSociety } from "@/lib/society-context";
 import { isSuperadmin, type Role } from "@/lib/roles";
 import { useSocietyPermissions } from "@/lib/use-society-permissions";
+import { getMemberDeletionSettings, updateMemberDeletionSettings } from "@/lib/api/member-deletion";
 
 /** One tappable / informational row inside a settings card. */
 function SettingsRow({
@@ -272,9 +273,38 @@ function StaffSettings({ role, societyId }: { role: Role; societyId: string }) {
           )}
         </MemberCard>
       ) : null}
+      {isSuperadmin(role) && societyId ? <MemberDeletionSetting societyId={societyId} /> : null}
       <MemberCard icon={<ShieldIcon className="h-6 w-6" />} title="Access scope">
         <p className="border-t border-brand-line/70 pt-3 text-sm text-brand-ink/70">Your access is limited to the society assigned to your account. Members can only view their own information.</p>
       </MemberCard>
     </div>
   );
+}
+
+function MemberDeletionSetting({ societyId }: { societyId: string }) {
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    getMemberDeletionSettings(societyId).then((response) => {
+      if (response.success && response.data) setEnabled(response.data.enabled);
+      else setError(response.message || "Could not load member deletion settings.");
+    }).catch(() => setError("Could not load member deletion settings.")).finally(() => setBusy(false));
+  }, [societyId]);
+  async function toggle() {
+    setBusy(true); setError(null);
+    try {
+      const response = await updateMemberDeletionSettings(societyId, !enabled);
+      if (!response.success || !response.data) { setError(response.message || "Could not save the setting."); return; }
+      setEnabled(response.data.enabled);
+    } catch { setError("Could not save the setting."); } finally { setBusy(false); }
+  }
+  return <MemberCard icon={<ShieldIcon className="h-6 w-6" />} title="Member deletion" subtitle="Superadmin-only society control">
+    <div className="flex items-center justify-between gap-4 border-t border-brand-line/70 pt-4">
+      <p className="text-sm text-brand-ink/70">When enabled, a role with the explicit <code className="text-xs">members.delete</code> permission can archive members in this society. Superadmins can always archive.</p>
+      <button type="button" role="switch" aria-checked={enabled} disabled={busy} onClick={toggle} className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? "bg-brand-green" : "bg-brand-line"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${enabled ? "left-6" : "left-1"}`} /></button>
+    </div>
+    <p className="mt-2 text-xs text-brand-ink/60">{busy ? "Loading…" : enabled ? "Enabled for explicitly assigned roles." : "Disabled for society-scoped roles."}</p>
+    {error ? <p role="alert" className="mt-2 text-sm font-semibold text-status-bad">{error}</p> : null}
+  </MemberCard>;
 }

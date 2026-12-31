@@ -11,8 +11,9 @@ import { createAdminProfileUpdateRequest } from "@/lib/api/profile-update-reques
 import { completeMemberName, enrolmentDate, profileChanges } from "@/lib/member-profile";
 import type { Role } from "@/lib/roles";
 
-export function MemberProfileEditor({ profile, role, onChanged, isSelf = false }: {
+export function MemberProfileEditor({ profile, role, onChanged, isSelf = false, permissionGranted = true, canSubmitRequest = true }: {
   profile: MemberProfileData; role: Role | null; onChanged: (profile: MemberProfileData) => void; isSelf?: boolean;
+  permissionGranted?: boolean; canSubmitRequest?: boolean;
 }) {
   const [name, setName] = useState(profile.name ?? "");
   const [email, setEmail] = useState(profile.email ?? "");
@@ -24,8 +25,9 @@ export function MemberProfileEditor({ profile, role, onChanged, isSelf = false }
   const [notice, setNotice] = useState<string | null>(null);
   const [approvalRequired, setApprovalRequired] = useState(false);
   const ordinaryMember = profile.roles.includes("Member") && profile.roles.every((r) => r === "Member");
-  const canEdit = role === "developer_superadmin" || role === "supervisor" || (role === "president" && isSelf) ||
+  const canEditByRole = role === "developer_superadmin" || role === "supervisor" || (role === "president" && isSelf) ||
     (role === "admin" && (ordinaryMember || isSelf));
+  const canEdit = canEditByRole && (isSelf || permissionGranted);
 
   async function save(requestApproval: boolean, enrolmentOnly = false) {
     setError(null); setNotice(null);
@@ -93,7 +95,7 @@ export function MemberProfileEditor({ profile, role, onChanged, isSelf = false }
       {error && <p role="alert" className="text-sm font-semibold text-status-bad">{error}</p>}
       {notice && <p role="status" className="rounded-xl bg-brand-green/10 p-3 text-sm text-brand-green">{notice}</p>}
       <div className="flex flex-wrap gap-2"><Button disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
-        {role === "admin" && <><Button type="button" variant="outline" onClick={() => void save(true)} disabled={busy}>Request Supervisor review</Button><Button type="button" variant="ghost" onClick={() => void save(false, true)} disabled={busy}>Save enrolment date</Button></>}</div>
+        {role === "admin" && canSubmitRequest && <><Button type="button" variant="outline" onClick={() => void save(true)} disabled={busy}>Request Supervisor review</Button><Button type="button" variant="ghost" onClick={() => void save(false, true)} disabled={busy}>Save enrolment date</Button></>}</div>
       {role === "admin" && <p className="text-xs text-brand-ink/60">Activated-member name and contact corrections require Supervisor approval.{approvalRequired ? " The proposed changes have not been applied." : ""}</p>}
     </form> : <p className="text-sm text-brand-ink/60">This profile is read-only for your role. {role === "admin" ? "Officer profiles must be managed by a Supervisor." : ""}</p>}
   </section>;

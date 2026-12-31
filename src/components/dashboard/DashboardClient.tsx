@@ -115,7 +115,7 @@ export function DashboardClient({ roleOverride }: { roleOverride?: Role } = {}) 
       .reduce((total, item) => total + item.totalAmount, 0);
   }, [summary]);
 
-  const canHandlePinResets = permissions.hasPermission("pin-resets.view");
+  const canHandlePinResets = Boolean(role && (isSuperadmin(role) || permissions.hasPermission("pin-resets.view")));
 
   if (!role) return <p className="text-sm text-brand-ink/60">Loading dashboard…</p>;
   if (permissions.loading) return <p className="text-sm text-brand-ink/60">Loading dashboard permissions…</p>;

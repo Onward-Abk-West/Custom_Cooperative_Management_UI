@@ -60,6 +60,18 @@ export interface NavItem {
   children?: NavItem[];
 }
 
+/** Legacy umbrella permissions and the fine-grained permissions they grant. */
+export const PERMISSION_DEPENDENCIES: Record<string, string[]> = {
+  "members.manage": ["members.view", "members.create", "members.update", "members.status.update", "members.credentials.reissue"],
+  "financial.view": ["financial.records.view", "financial.summary.view"],
+  "financial.create": ["financial.transactions.create", "financial.transactions.update"],
+  "financial.configure": ["financial.categories.configure"],
+  "loans.manage": ["loans.view", "loans.create", "loans.disburse", "loans.repay", "loans.documents.view"],
+  "pin-resets.manage": ["pin-resets.view", "pin-resets.approve", "pin-resets.reject"],
+  "profile-requests.manage": ["profile-requests.view", "profile-requests.submit", "profile-requests.approve", "profile-requests.reject"],
+  "society.settings": ["society.settings.view", "society.settings.update"],
+};
+
 export const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", roles: "all" },
   { label: "Societies Overview", href: "/societies", roles: ["developer_superadmin", "onward_superadmin"] },
@@ -67,7 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
   // (components/member/MemberTabBar.tsx): Home is "Dashboard" above,
   // then Profile and Settings.
   { label: "Profile", href: "/records", roles: ["member", "admin", "supervisor", "president"] },
-  { label: "Settings", href: "/settings", roles: ["member", "supervisor", "developer_superadmin", "onward_superadmin"] },
+  { label: "Settings", href: "/settings", roles: ["member", "admin", "supervisor", "president", "developer_superadmin", "onward_superadmin"] },
   {
     label: "Financial Records",
     href: "/financial-records",
@@ -145,7 +157,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: "All Members", href: "/members", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"], permission: "members.view" },
       { label: "Member Import", href: "/import", roles: ["developer_superadmin"], permission: "financial.import" },
       { label: "PIN Requests", href: "/pin-resets", roles: ["developer_superadmin", "onward_superadmin", "supervisor", "president", "admin"], permission: "pin-resets.view" },
-        { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin"], permission: "profile-requests.view" },
+        { label: "Profile Corrections", href: "/profile-corrections", roles: ["admin", "supervisor", "president"], permission: "profile-requests.view" },
     ],
   },
   {
@@ -165,11 +177,7 @@ export function navItemsForRole(role: Role, permissionKeys?: ReadonlySet<string>
   // the society permission set returned by the API.
   const canSee = (item: NavItem) => role === "member" || !item.permission || !permissionKeys ||
     permissionKeys.has(item.permission) ||
-    (item.permission === "financial.transactions.create" && permissionKeys.has("financial.create")) ||
-    (item.permission === "financial.records.view" && permissionKeys.has("financial.view")) ||
-    (item.permission === "society.settings.update" && permissionKeys.has("society.settings")) ||
-    (item.permission === "pin-resets.view" && permissionKeys.has("pin-resets.manage")) ||
-    (item.permission === "profile-requests.view" && permissionKeys.has("profile-requests.manage")) ||
+    [...permissionKeys].some((assigned) => (PERMISSION_DEPENDENCIES[assigned] ?? []).includes(item.permission!)) ||
     (item.permission === "audit.view" && permissionKeys.has("audit.view-all"));
   return NAV_ITEMS.filter((item) => (item.roles === "all" || item.roles.includes(role)) && canSee(item))
     .map((item) => ({
