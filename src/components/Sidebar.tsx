@@ -9,6 +9,7 @@ import { isSuperadmin, navItemsForRole, ROLE_LABELS, type Role } from "@/lib/rol
 import { useSocietyPermissions } from "@/lib/use-society-permissions";
 import type { Society } from "@/lib/mock-session";
 import { listSocieties } from "@/lib/api/societies";
+import { listAccessibleSocieties, switchActiveSociety } from "@/lib/api/auth";
 import { logout } from "@/lib/session";
 import { useSociety } from "@/lib/society-context";
 import { CooperativeMark } from "@/components/illustrations/CooperativeMark";
@@ -198,15 +199,19 @@ export function Sidebar({
   // passed in as currentSocietyId) so no switcher is needed and this
   // fetch is skipped entirely.
   const [liveSocieties, setLiveSocieties] = useState<Society[]>(societies);
+  const [switchingSociety, setSwitchingSociety] = useState(false);
 
   useEffect(() => {
-    if (!isSuperadmin(role)) return;
+    if (!isSuperadmin(role) && role !== "supervisor") return;
     let cancelled = false;
-    listSocieties(1, 100)
-      .then((response) => {
-        if (cancelled || !response.data) return;
-        setLiveSocieties(response.data.items);
-        setSocietyId((current) => current || response.data!.items[0]?.id || "");
+    const request = isSuperadmin(role)
+      ? listSocieties(1, 100).then((response) => response.data?.items ?? [])
+      : listAccessibleSocieties().then((response) => response.data ?? []);
+    request
+      .then((items) => {
+        if (cancelled) return;
+        setLiveSocieties(items);
+        setSocietyId((current) => current || items[0]?.id || "");
       })
       .catch(() => {
         // Leave liveSocieties as whatever was passed in — the switcher
@@ -219,6 +224,22 @@ export function Sidebar({
     // this on every societyId change would re-fetch on each selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
+
+  async function handleSocietyChange(nextSocietyId: string) {
+    if (!nextSocietyId || nextSocietyId === societyId || switchingSociety) return;
+    if (role === "supervisor") {
+      setSwitchingSociety(true);
+      try {
+        await switchActiveSociety(nextSocietyId);
+        setSocietyId(nextSocietyId);
+        window.location.reload();
+      } catch {
+        setSwitchingSociety(false);
+      }
+      return;
+    }
+    setSocietyId(nextSocietyId);
+  }
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -272,7 +293,7 @@ export function Sidebar({
           </button>
         </div>
 
-        {isSuperadmin(role) && liveSocieties.length > 0 && !collapsed && (
+        {(isSuperadmin(role) || role === "supervisor") && liveSocieties.length > 1 && !collapsed && (
           <div className="border-b border-brand-line px-3 py-3">
             <label htmlFor="sidebar-society" className="sr-only">
               Society
@@ -280,7 +301,8 @@ export function Sidebar({
             <select
               id="sidebar-society"
               value={societyId}
-              onChange={(e) => setSocietyId(e.target.value)}
+              onChange={(e) => void handleSocietyChange(e.target.value)}
+              disabled={switchingSociety}
               className="w-full rounded-lg border border-brand-line bg-brand-line/25 px-2.5 py-2 text-xs font-medium text-brand-ink outline-none focus:border-brand-gold"
             >
               {liveSocieties.map((society) => (
